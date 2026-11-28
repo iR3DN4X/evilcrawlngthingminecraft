@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "evilcrawler:item/evil_crawler_loose"
+  }
+}

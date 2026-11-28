@@ -1,0 +1,18 @@
+# Gradle and build output
+.gradle/
+build/
+out/
+
+# Dev game folders (worlds, logs, configs made by runClient / runServer)
+run/
+run-server/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.launch
+
+# OS
+Thumbs.db
+.DS_Store

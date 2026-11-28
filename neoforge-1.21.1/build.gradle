@@ -1,0 +1,56 @@
+// Evil Crawling Thing by iR3DN4X - NeoForge 1.21.1 port of the Garry's Mod addon "Evil Crawling Thing" by
+// Xander P. (xandwrp) (https://github.com/xandwrp/evil-crawling-thing-gmod, MIT) and the parts of its Evil API
+// (https://github.com/xandwrp/gmod-evil-api, MIT) it uses - iR3DN4X's Evil API here - built into this one jar.
+//
+// Plain Java on purpose: the jar needs nothing but NeoForge (no Kotlin for Forge).
+//
+// Build with JDK 21 and Gradle 8.10.x (no wrapper jar is committed):
+//   gradle build        the jar lands in build/libs/
+//   gradle runClient    a dev client with only this mod (run-test-client.ps1 does this on Windows)
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+group = 'com.ir3dn4x'
+version = '1.0.0'
+
+base {
+    archivesName = 'evilcrawler_neoforge_1.21.1'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+repositories {
+    mavenCentral()
+}
+
+neoForge {
+    version = '21.1.219'
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run')
+        }
+        server {
+            server()
+            gameDirectory = project.file('run-server')
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        evilcrawler {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}

@@ -1,0 +1,24 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:leaves",
+    "#minecraft:wool",
+    "#minecraft:wool_carpets",
+    "#minecraft:planks",
+    "#minecraft:wooden_slabs",
+    "#minecraft:wooden_stairs",
+    "#minecraft:wooden_fences",
+    "#minecraft:beds",
+    "#minecraft:impermeable",
+    { "id": "#c:glass_panes", "required": false },
+    "minecraft:glass_pane",
+    "minecraft:iron_bars",
+    "minecraft:chain",
+    "minecraft:bookshelf",
+    "minecraft:crafting_table",
+    "minecraft:hay_block",
+    "minecraft:cobweb",
+    "minecraft:scaffolding",
+    "minecraft:ladder"
+  ]
+}

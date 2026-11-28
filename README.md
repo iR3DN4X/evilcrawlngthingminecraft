@@ -1,2 +1,98 @@
-# evilcrawlngthingminecraft
-Evil Crawling Thing for Minecraft (NeoForge 1.21.1): a lightning-fast, IK-legged horror that hunts you by sight, sound and scent, then drags you off to eat. Java port of the Garry's Mod addon by Xander P. (xandwrp). Source-available, see LICENSE.md.
+# Evil Crawling Thing — the Garry's Mod horror, in Minecraft 🕷️
+
+**It sees you, hears you and follows your scent, then this lightning-fast, wall-crawling horror
+from Garry's Mod drags you off to eat.** A port of the Garry's Mod addon
+**[Evil Crawling Thing](https://steamcommunity.com/sharedfiles/filedetails/?id=3818771209)** by
+**Xander P. (xandwrp)** to Minecraft Java Edition (NeoForge 1.21.1), by **iR3DN4X**.
+
+Every crawler grows from a seed — 8 to 12 legs of 3 to 5 segments, solved live with real **FABRIK
+inverse kinematics** and drawn as flesh, so no two look or move alike. It clings to floors, walls
+and ceilings, ducks under low ones, squeezes through vents, swims, and darts at up to ~27 blocks a
+second. It **sees** you (crouching halves it, a torch in your hand doubles it), **hears** footsteps,
+doors and explosions through walls, and follows the **scent trail** you leave behind. When it
+reaches you, a leg coils around you: mash **JUMP** to fight free, or it bites (8 hearts before
+armour), drags you off to a lair and eats you. It eats mobs too, and spits out the bones.
+
+Hurt it and it runs, hides and comes back. Six hits and it **rages**; six more in the rage **knock
+it out**, and six from players **finish it** — or simply beat down its 100 health. It **learns**:
+dodge it, outrun it or slip its grip, and the crawler that finally eats you learns those tricks.
+It spawns in the dark in **every dimension** — the Overworld, the Nether, the End and modded ones —
+one in four is the **black variant**, and its **eggs** turn up in hidden corners and hatch. All
+**59 settings** are live chat commands under `/crawler`, saved to `config/evilcrawler.json`.
+
+**Bedrock Edition:** not yet — planned once the Java version settles.
+
+> ⚠️ **Horror & arachnophobia warning** — it's built to scare you: the movement is realistic on
+> purpose, and it eats its prey with plenty of blood. The [CurseForge listing](CURSEFORGE_LISTING.md)
+> has the switches that tame it.
+
+**Download:** the only official source is the mod's **CurseForge page** — files found anywhere
+else may be modified or malicious.
+
+## Repository layout
+
+One folder per loader, each a self-contained Gradle project. Today that's NeoForge 1.21.1:
+
+| Folder | Loader | Minecraft | Java | Toolchain |
+|---|---|---|---|---|
+| [`neoforge-1.21.1/`](neoforge-1.21.1/) | NeoForge 21.1.x | 1.21.1 | 21 | ModDevGradle 2.0.141, Gradle 8.10.2 |
+
+Also here:
+
+- [`CURSEFORGE_LISTING.md`](CURSEFORGE_LISTING.md) — the mod page's full description: every
+  feature, command and setting.
+- [`neoforge-1.21.1/README.md`](neoforge-1.21.1/README.md) — a map of the source, which is split
+  the way the original's Lua is (`CrawlerBody` = init.lua, `CrawlerBrain` = sv_brain.lua,
+  `CrawlerAttack` = sv_attack.lua, `CrawlerEggs` = sv_eggs.lua, the renderer = cl_init.lua).
+- [`neoforge-1.21.1/PORTING_NOTES.md`](neoforge-1.21.1/PORTING_NOTES.md) — which Lua file went
+  where, the units (40 Hammer units = 1 block), and every deliberate difference from Garry's Mod.
+- [`LICENSE.md`](LICENSE.md) — the license (see below).
+
+**On the code:** plain Java on purpose, so the jar needs nothing but NeoForge — no Kotlin, no API
+mod. The parts of the Evil API the crawler uses are built in, as iR3DN4X's Evil API (`Presence`,
+`Souls`, `Stomach`). The brain runs on the server and the legs are drawn on each client, so
+multiplayer needs the jar on both.
+
+## Building
+
+The project builds on its own with Gradle (no wrapper script is committed). Use **JDK 21** and
+**Gradle 8.10.x**:
+
+```
+# from the repo root
+gradle -p neoforge-1.21.1 build       # jar in neoforge-1.21.1/build/libs/
+gradle -p neoforge-1.21.1 runClient   # a dev client with only this mod
+```
+
+On Windows, [`neoforge-1.21.1/run-test-client.ps1`](neoforge-1.21.1/run-test-client.ps1) finds
+JDK 21 and Gradle by itself and starts the dev client.
+
+**Runtime dependencies:** none — just NeoForge 21.1.x on Minecraft 1.21.1.
+
+## License — source-available, NOT open-source
+
+This code is published for transparency, learning, and add-on development. It remains under a
+**source-available custom license**: free to play, free to read — but **no commercial reuse, no
+ports/re-releases, and no rehosting of the mod files**. Add-on mods, resource/language packs,
+modpacks (with acknowledgment), and monetized videos are all welcome. Read
+[`LICENSE.md`](LICENSE.md) for the exact terms before reusing anything.
+
+The Garry's Mod originals are **MIT-licensed by Xander P.**; his copyright and permission notice
+is reproduced at the end of [`LICENSE.md`](LICENSE.md), and travels inside the jar, as the MIT
+License requires. It covers his original work; it does not make this port MIT.
+
+## Credits
+
+- **[Xander P. (xandwrp)](https://github.com/xandwrp)** — creator of the Garry's Mod addon
+  **[Evil Crawling Thing](https://steamcommunity.com/sharedfiles/filedetails/?id=3818771209)**
+  ([source](https://github.com/xandwrp/evil-crawling-thing-gmod)) and the
+  **[Evil API](https://steamcommunity.com/sharedfiles/filedetails/?id=3823740816)**
+  ([source](https://github.com/xandwrp/gmod-evil-api)) this mod is ported from. Every leg, every
+  sense and every decision the crawler makes is his design. Support him on
+  **[Ko-fi](https://ko-fi.com/xandwrp)**.
+- **The original addon's community** — the Workshop players whose feedback shaped the crawler,
+  among them Nieop, who coded the eggs; every one of them is named in [`LICENSE.md`](LICENSE.md).
+- **iR3DN4X** — mod author: the Minecraft port, and the Minecraft additions — 100 health and an
+  armour-reduced 8-heart bite, experience on death, `/crawler changesize`, the black variant,
+  natural spawning in every dimension, wild eggs, dye painting, and every setting as a chat
+  command.

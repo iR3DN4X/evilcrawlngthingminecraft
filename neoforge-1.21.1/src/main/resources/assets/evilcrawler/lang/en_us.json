@@ -1,0 +1,16 @@
+{
+  "entity.evilcrawler.evil_crawler": "Evil Crawler",
+  "entity.evilcrawler.body": "Body",
+  "entity.evilcrawler.evil_crawler_egg": "Evil Crawler Egg",
+  "item.evilcrawler.evil_crawler": "Evil Crawler",
+  "item.evilcrawler.evil_crawler.tip": "Goes where you point - floor, wall or ceiling",
+  "item.evilcrawler.evil_crawler_loose": "Evil Crawler (somewhere)",
+  "item.evilcrawler.evil_crawler_loose.tip": "Turns up somewhere nobody can see",
+  "item.evilcrawler.evil_crawler_egg": "Evil Crawler Egg",
+  "item.evilcrawler.evil_crawler_egg.tip": "Hatches into a crawler. Sticks to walls and ceilings",
+  "item.evilcrawler.evil_crawler_egg.left": "Hatches in %s s",
+  "itemGroup.evilcrawler": "iR3DN4X's Evil Entities",
+  "death.attack.evilcrawler.eaten": "%1$s was eaten by %2$s",
+  "death.attack.evilcrawler.eaten.player": "%1$s was eaten by %2$s",
+  "message.evilcrawler.nowhere": "Nowhere out of sight to put it."
+}
