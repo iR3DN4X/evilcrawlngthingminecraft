@@ -103,10 +103,10 @@ public abstract class CrawlerEggs extends CrawlerAttack {
         return null;
     }
 
-    /** Watched(spot): a living player near enough to notice it can see it. */
+    /** Watched(spot): a living player near enough to notice it can see it (creative ones don't count, as everywhere). */
     boolean watched(Vec3 spot) {
         for (Player ply : level().players()) {
-            if (ply.isAlive() && !ply.isSpectator()) {
+            if (ply.isAlive() && !ply.isSpectator() && !godMode(ply)) {
                 Vec3 eye = ply.getEyePosition();
                 if (eye.distanceToSqr(spot) < sq(VIEW_RANGE) * 1 && !brush(eye, spot).hit) return true;
             }
@@ -345,7 +345,7 @@ public abstract class CrawlerEggs extends CrawlerAttack {
         }
         String hold = null;
         if (getAct() != ACT_NONE) hold = "mid-action";
-        else if (piloted() != null) hold = "piloted";
+        else if (isTamed()) hold = "tamed";
         else if (!walking(state)) hold = "in " + state;
         if (hold != null) {
             if (debug() && !hold.equals(eggNote)) {
@@ -426,7 +426,7 @@ public abstract class CrawlerEggs extends CrawlerAttack {
         if (now < nextEgg) return;
         nextEgg = now + EGG_SCAN;
         if (getAct() != ACT_NONE) return;
-        if (piloted() != null) return;
+        if (isTamed()) return;
         if (!walking(state)) return;
         layEgg();
     }

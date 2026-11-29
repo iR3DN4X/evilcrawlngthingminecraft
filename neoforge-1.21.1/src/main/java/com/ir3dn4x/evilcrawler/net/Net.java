@@ -2,12 +2,10 @@ package com.ir3dn4x.evilcrawler.net;
 
 import com.ir3dn4x.evilcrawler.EvilCrawlerMod;
 import com.ir3dn4x.evilcrawler.M;
-import com.ir3dn4x.evilcrawler.Marks;
 import com.ir3dn4x.evilcrawler.Scent;
 import com.ir3dn4x.evilcrawler.Settings;
 import com.ir3dn4x.evilcrawler.Trace;
 import com.ir3dn4x.evilcrawler.Victims;
-import com.ir3dn4x.evilcrawler.entity.CrawlerBrain;
 import com.ir3dn4x.evilcrawler.entity.EvilCrawler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -30,7 +28,8 @@ import java.util.Set;
 
 /**
  * The networking the Lua does with NW2 vars and net messages: replicated settings, the struggle bar,
- * view punches, the scent trail view, and the player's input while held or driving.
+ * view punches, the scent trail view, and the player's mashing while held. (A rider's keys need nothing
+ * of ours: they come in Minecraft's own ride-input packet.)
  */
 public final class Net {
     private Net() {}
@@ -161,33 +160,6 @@ public final class Net {
         }
     }
 
-    public record DriveMsg(float fwd, float side, float ax, float ay, float az, float ux, float uy, float uz, float rx, float ry, float rz,
-                           int buttons) implements CustomPacketPayload {
-        public static final Type<DriveMsg> TYPE = new Type<>(id("drive"));
-        public static final StreamCodec<FriendlyByteBuf, DriveMsg> CODEC = StreamCodec.of((buf, m) -> {
-            buf.writeFloat(m.fwd);
-            buf.writeFloat(m.side);
-            buf.writeFloat(m.ax);
-            buf.writeFloat(m.ay);
-            buf.writeFloat(m.az);
-            buf.writeFloat(m.ux);
-            buf.writeFloat(m.uy);
-            buf.writeFloat(m.uz);
-            buf.writeFloat(m.rx);
-            buf.writeFloat(m.ry);
-            buf.writeFloat(m.rz);
-            buf.writeVarInt(m.buttons);
-        }, buf -> new DriveMsg(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-            buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readVarInt()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    public static final int ATTACK = 1, JUMP = 2, SPRINT = 4, LET_GO = 8;
-
     public static void register(RegisterPayloadHandlersEvent e) {
         PayloadRegistrar r = e.registrar("1");
         r.playToClient(SettingsMsg.TYPE, SettingsMsg.CODEC, (m, ctx) -> ctx.enqueueWork(() -> {
@@ -207,25 +179,6 @@ public final class Net {
                 EvilCrawler holder = Victims.holder(p);
                 if (holder != null) holder.struggled(p);
             }
-        }));
-        r.playToServer(DriveMsg.TYPE, DriveMsg.CODEC, (m, ctx) -> ctx.enqueueWork(() -> {
-            if (!(ctx.player() instanceof ServerPlayer p)) return;
-            Marks.Mark mark = Marks.of(p);
-            if (mark.inside == null || mark.inside.isRemoved()) return;
-            if ((m.buttons() & LET_GO) != 0) {
-                mark.inside.letOut(p);
-                return;
-            }
-            CrawlerBrain.DriveInput in = new CrawlerBrain.DriveInput();
-            in.fwd = m.fwd();
-            in.side = m.side();
-            in.aim = M.norm(new Vec3(m.ax(), m.ay(), m.az()));
-            in.up = M.norm(new Vec3(m.ux(), m.uy(), m.uz()));
-            in.right = M.norm(new Vec3(m.rx(), m.ry(), m.rz()));
-            in.attack = (m.buttons() & ATTACK) != 0;
-            in.jump = (m.buttons() & JUMP) != 0;
-            in.sprint = (m.buttons() & SPRINT) != 0;
-            mark.drive = in;
         }));
     }
 

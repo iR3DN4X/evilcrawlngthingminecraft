@@ -15,7 +15,7 @@ Xander P. (xandwrp) to Minecraft Java Edition, by **iR3DN4X**.
 | `src/main/java/com/ir3dn4x/evilcrawler/` | Settings and `/crawler` commands, scent, hearing, victims, the creature generator (`Morph`), iR3DN4X's Evil API (`Presence`, `Souls`, `Stomach`) |
 | `.../entity/` | The crawler, split like the original's Lua: `CrawlerBody` (init.lua), `CrawlerBrain` (sv_brain.lua), `CrawlerAttack` (sv_attack.lua), `CrawlerEggs` (sv_eggs.lua), `EvilCrawler`; plus `Corpse` (the ragdoll), `CrawlerEgg`, `WildEggs` |
 | `.../client/` | The leg renderer (cl_init.lua), flesh tubes (cl_flesh.lua), bodies, eggs, the struggle HUD and views |
-| `.../mixin/` | One camera mixin for the "being eaten" and pilot views |
+| `.../mixin/` | One camera mixin for the "being eaten" view |
 | `src/main/resources/` | Textures (the original's flesh), language, the spawn entry for every biome, tags, licence |
 | `PORTING_NOTES.md` | Which Lua file went where, units, and every deliberate difference from Garry's Mod |
 

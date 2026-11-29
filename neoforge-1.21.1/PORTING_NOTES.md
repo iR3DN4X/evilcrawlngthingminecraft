@@ -8,6 +8,17 @@ this mod the Evil API parts are iR3DN4X's Evil API.
 - Black variant (`black_chance`, 25%), natural spawning in the dark in every dimension (`natural_spawns`,
   `spawn_chance`, `spawn_cap`, biome modifier `evil_crawler_spawns.json`), wild eggs (`wild_eggs`,
   `wild_egg_minutes`), `/crawler spawn black`, `/crawler wildegg`.
+- Taming and riding, in place of the original's pilot mode (removed): the creative-only **Crawler
+  Tamer** item (`crawler_tamer`) tames a crawler, which then follows whoever tamed it, goes for nobody,
+  and is left alone by mobs (`CrawlerBrain.follow`). Tamed + empty hand = ride it, steered like the
+  netherite spider in ArachnoMod (`CrawlerBrain.ride`): W/S along the way the rider faces, A/D strafe,
+  it turns to face the same way, sneak gets off; on a wall the floor is turned up onto it (W climbs
+  when facing the wall). Ridden, it grips floors and walls but not ceilings. `ride_speed` (12 b/s).
+  The keys come in Minecraft's own ride-input packet (`zza`/`xxa`), so there is no packet of ours.
+- `/crawler highlight [on|off]` (the `highlight` debug setting): every crawler and egg glows yellow through
+  walls - Minecraft's own glowing outline, switched on by each client from the synced setting
+  (`isCurrentlyGlowing`/`getTeamColor` overrides, no scoreboard team, nothing saved on the entities) - and
+  chat lists where each one is. `/crawler info` gives the nearest one's exact position. Both offer a `/tp`.
 
 ## Where each Lua file went
 
@@ -25,7 +36,7 @@ this mod the Evil API parts are iR3DN4X's Evil API.
 | `sv_scent.lua` | `Scent.java`, `net/Net.showScent` |
 | `sv_hearing.lua` | `Hearing.java` + the hooks in `EvilCrawlerMod` |
 | `sv_victim.lua` | `Victims.java`, `entity/Corpse.java` (the ragdoll) |
-| `sh_struggle.lua`, `cl_struggle.lua` | `CrawlerAttack.struggled`, `client/ClientSetup` (HUD, input, views), `mixin/CameraMixin` |
+| `sh_struggle.lua`, `cl_struggle.lua` | `CrawlerAttack.struggled`, `client/ClientSetup` (HUD, input, the "being eaten" view), `mixin/CameraMixin` |
 | `cl_init.lua`, `cl_flesh.lua` | `client/CrawlerRenderer.java`, `client/Flesh.java` |
 | `cl_scent.lua` | `client/ClientSetup.showScent` |
 | `cl_remains.lua` | partly: a body shrinks and darkens as it's eaten (no stump meshes yet) |
@@ -59,8 +70,13 @@ this mod the Evil API parts are iR3DN4X's Evil API.
   fired (the gunfire), explosions, footsteps.
 - **Flashlight**: holding a light-giving block (torch, lantern...) or glowing.
 - **god mode / noclip / notarget**: creative, spectator. **ai_disabled**: the crawler's NoAI tag.
+- **Creative players are ignored entirely**, like vanilla mobs ignore them: not hunted, and - unlike the
+  original, where only spectators were left out - they don't disturb its meals (`Disturbed`), aren't
+  avoided when it picks a lair (`NearestPlayer`) and don't stop it nesting where they can see (`Watched`).
+  So in creative you can watch it eat. Survival players still make it carry its meal off, as the original.
+- **`drag_prey`** (on = the original): off, it eats right where it caught something, whoever is watching.
 - **Sounds**: Half-Life 2's are Valve's; Minecraft sounds stand in.
 - **Egg**: drawn as an ellipsoid of the melon's size, right click picks it up, the item puts it down.
-- **Pilot**: the eaten player stays alive but hidden inside it and drives; hold sneak to let go (they
-  die then and respawn), instead of use.
+- **Pilot mode**: not ported. The original's `pilot` setting (the first player it integrates ends up
+  driving it) is replaced by taming and riding (see "Added in Minecraft"); integration mode stays.
 - **Stomach view**: `/crawler stomach` prints it in chat.

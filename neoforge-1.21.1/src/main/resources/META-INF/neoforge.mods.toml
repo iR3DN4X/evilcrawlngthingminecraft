@@ -4,7 +4,7 @@ license = "Source-available custom license (free to play; no commercial reuse, n
 
 [[mods]]
 modId = "evilcrawler"
-version = "1.0.0"
+version = "1.0.3"
 displayName = "Evil Crawling Thing"
 authors = "iR3DN4X"
 credits = "Ported to Minecraft by iR3DN4X from the Garry's Mod addon Evil Crawling Thing by Xander P. (xandwrp): https://steamcommunity.com/sharedfiles/filedetails/?id=3818771209 (source https://github.com/xandwrp/evil-crawling-thing-gmod, MIT)."
@@ -13,6 +13,7 @@ A procedural, IK-legged crawling thing that hunts by sight, sound and scent, scu
 floors, walls and ceilings, grabs you (mash JUMP to fight free), drags its prey off and eats it.
 Runs when hurt, snaps into a rage after enough hits, and can be knocked out and finished off.
 It spawns in the dark in every dimension, comes in a black variant, and its eggs turn up in hidden corners.
+Tame one with the Crawler Tamer (creative) and it follows you; right-click it with an empty hand to ride it.
 
 Created by iR3DN4X. Port of the Garry's Mod addon "Evil Crawling Thing" by Xander P. (xandwrp),
 with the parts of its Evil API it needs built in (iR3DN4X's Evil API). Settings: /crawler (operators).

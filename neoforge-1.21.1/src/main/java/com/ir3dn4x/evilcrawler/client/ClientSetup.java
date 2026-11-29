@@ -8,7 +8,6 @@ import com.ir3dn4x.evilcrawler.entity.CrawlerBody;
 import com.ir3dn4x.evilcrawler.entity.EvilCrawler;
 import com.ir3dn4x.evilcrawler.net.Net;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -40,7 +39,6 @@ import org.joml.Vector3f;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -124,28 +122,15 @@ public final class ClientSetup {
         return null;
     }
 
-    /** The crawler the local player is driving. */
-    static EvilCrawler piloting(LocalPlayer p) {
-        if (p == null || mc().level == null) return null;
-        for (Entity e : mc().level.entitiesForRendering()) {
-            if (e instanceof EvilCrawler c && c.getPilot() == p) return c;
-        }
-        return null;
-    }
-
     /** EvilCrawler.Devoured(ply): eaten, watching from inside. */
     static Entity devoured(LocalPlayer p) {
         Corpse body = bodyOf(p);
-        if (body != null) {
-            Entity eater = body.eaterId() >= 0 ? mc().level.getEntity(body.eaterId()) : null;
-            return eater instanceof EvilCrawler ? eater : body;
-        }
-        return piloting(p);
+        if (body == null) return null;
+        Entity eater = body.eaterId() >= 0 ? mc().level.getEntity(body.eaterId()) : null;
+        return eater instanceof EvilCrawler ? eater : body;
     }
 
-    // ---- client tick: struggle presses, pilot input, scent view ----
-    static double letGoSince = Double.NaN;
-
+    // ---- client tick: struggle presses, scent view ----
     static void onClientTick(ClientTickEvent.Post e) {
         Minecraft mc = mc();
         LocalPlayer p = mc.player;
@@ -160,31 +145,6 @@ public final class ClientSetup {
         }
         jumpWas = jump;
         if (holder == null) shownFree = 0;
-
-        EvilCrawler driving = piloting(p);
-        if (driving != null) {
-            var cam = mc.gameRenderer.getMainCamera();
-            Vec3 aim = Vec3.directionFromRotation(cam.getXRot(), cam.getYRot());
-            Vector3f u = cam.getUpVector(), l = cam.getLeftVector();
-            int buttons = 0;
-            if (mc.options.keyAttack.isDown()) buttons |= Net.ATTACK;
-            if (jump) buttons |= Net.JUMP;
-            if (mc.options.keySprint.isDown()) buttons |= Net.SPRINT;
-            if (mc.options.keyShift.isDown()) {
-                if (Double.isNaN(letGoSince)) letGoSince = rt;
-                if (rt - letGoSince >= CrawlerBody.LET_GO_TIME) {
-                    buttons |= Net.LET_GO;
-                    letGoSince = Double.NaN;
-                }
-            } else {
-                letGoSince = Double.NaN;
-            }
-            float fwd = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
-            float side = (mc.options.keyRight.isDown() ? 1 : 0) - (mc.options.keyLeft.isDown() ? 1 : 0);
-            PacketDistributor.sendToServer(new Net.DriveMsg(fwd, side, (float) aim.x, (float) aim.y, (float) aim.z, u.x, u.y, u.z, -l.x, -l.y, -l.z, buttons));
-        } else {
-            letGoSince = Double.NaN;
-        }
 
         // decay the view punches
         punchPitch *= 0.6f;
@@ -229,7 +189,7 @@ public final class ClientSetup {
     static void onMovement(MovementInputUpdateEvent e) {
         LocalPlayer p = mc().player;
         if (p == null) return;
-        if (holder() != null || bodyOf(p) != null || piloting(p) != null) {
+        if (holder() != null || bodyOf(p) != null) {
             var in = e.getInput();
             in.forwardImpulse = 0;
             in.leftImpulse = 0;
@@ -266,7 +226,7 @@ public final class ClientSetup {
     }
 
     static final int BONE = 0xFFAAA091, KEY_BG = 0xC80A0809, BAR_BG = 0x19FFFFFF;
-    static final double WATCHING = 0.55, PILOTING = 0.2;
+    static final double WATCHING = 0.55;
 
     /** Pressure(): how hard the screen closes in. */
     static double pressure(LocalPlayer p) {
@@ -276,7 +236,6 @@ public final class ClientSetup {
             double now = h.clientNow(mc().getTimer().getGameTimeDeltaPartialTick(true));
             return M.clamp((now - h.getActStart()) / Math.max(0.5, Settings.get("struggle_time")), 0, 1);
         }
-        if (piloting(p) != null) return PILOTING;
         if (bodyOf(p) != null) return WATCHING;
         return 0;
     }
@@ -316,19 +275,6 @@ public final class ClientSetup {
 
         int w = g.guiWidth(), h = g.guiHeight();
         double rt = System.nanoTime() / 1e9;
-        EvilCrawler driving = piloting(p);
-        if (driving != null) {
-            // the pilot's dot, and the let-go box (hold sneak)
-            g.fill(w / 2 - 1, h / 2 - 1, w / 2 + 1, h / 2 + 1, 0xA0AAA091);
-            if (prompt) {
-                int kw = 64, kh = 22, cx = w / 2, cy = (int) (h * 0.88);
-                double held = Double.isNaN(letGoSince) ? 0 : M.clamp((rt - letGoSince) / CrawlerBody.LET_GO_TIME, 0, 1);
-                box(g, cx - kw / 2, cy - kh / 2, kw, kh, BONE);
-                g.fill(cx - kw / 2 + 2, cy - kh / 2 + 2, cx - kw / 2 + 2 + (int) ((kw - 4) * held), cy + kh / 2 - 2, 0x5AAAA091);
-                String key = mc.options.keyShift.getTranslatedKeyMessage().getString().toUpperCase();
-                g.drawCenteredString(mc.font, key, cx, cy - 4, BONE);
-            }
-        }
         EvilCrawler holder = holder();
         if (holder == null || !prompt) return;
         shownFree = (float) M.lerp(Math.min(1, mc.getTimer().getRealtimeDeltaTicks() / 20f * 15), shownFree, free);
@@ -451,8 +397,8 @@ public final class ClientSetup {
             })));
     }
 
-    // ---- the views (cl_struggle.lua): watching from inside, and driving ----
-    static Vec3 focus, orbitUp, pilotFocus, pilotUp;
+    // ---- the view (cl_struggle.lua): watching from inside ----
+    static Vec3 focus, orbitUp;
 
     /** Called from the camera mixin after Minecraft sets the camera up. Returns {pos, yaw, pitch} or null. */
     public static Object[] view(float partial) {
@@ -461,23 +407,10 @@ public final class ClientSetup {
         if (p == null || mc.level == null) return null;
         Entity target = devoured(p);
         if (target == null) {
-            focus = orbitUp = pilotFocus = pilotUp = null;
+            focus = orbitUp = null;
             return null;
         }
         double dt = mc.getTimer().getRealtimeDeltaTicks() / 20.0;
-        if (target instanceof EvilCrawler c && c.getPilot() == p) {
-            Vec3 want = c.renderBody(partial), wantUp = M.norm(M.lerp(partial, c.prevUp, c.curUp));
-            pilotFocus = pilotFocus == null ? want : M.lerp(Math.min(1, dt * 14), pilotFocus, want);
-            pilotUp = pilotUp == null ? wantUp : M.norm(M.lerp(Math.min(1, dt * 4), pilotUp, wantUp));
-            double h = c.bodyHeight() > 0 ? c.bodyHeight() : 40;
-            float yaw = p.getViewYRot(partial), pitch = M.clamp(p.getViewXRot(partial), -80, 80) == p.getViewXRot(partial) ? p.getViewXRot(partial) : (float) M.clamp(p.getViewXRot(partial), -80, 80);
-            Vec3 look = Vec3.directionFromRotation(pitch, yaw);
-            Vec3 from = pilotFocus.add(pilotUp.scale(h * 0.5 * M.U));
-            Vec3 to = pilotFocus.add(pilotUp.scale(h * 1.3 * M.U)).subtract(look.scale(h * 3.4 * M.U));
-            var tr = com.ir3dn4x.evilcrawler.Trace.line(mc.level, from, to);
-            Vec3 eye = tr.hit ? tr.pos.add(tr.normal.scale(4 * M.U)) : to;
-            return new Object[] { eye, yaw, pitch };
-        }
         boolean crawler = target instanceof EvilCrawler;
         Vec3 want = crawler ? ((EvilCrawler) target).renderBody(partial) : target.getPosition(partial).add(0, 0.3, 0);
         Vec3 wantUp = crawler ? M.norm(M.lerp(partial, ((EvilCrawler) target).prevUp, ((EvilCrawler) target).curUp)) : M.UP;

@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Evil.View for Minecraft: while a crawler is eating you, or you are driving one, the camera orbits it
- * or follows it from behind (cl_struggle.lua's Devoured and PilotView). Only hooks in while that's so.
+ * Evil.View for Minecraft: while a crawler is eating you, the camera orbits it (cl_struggle.lua's
+ * Devoured view). Only hooks in while that's so.
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {

@@ -11,7 +11,10 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,7 +22,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static net.minecraft.commands.Commands.argument;
@@ -38,7 +43,8 @@ import static net.minecraft.commands.Commands.literal;
  *   /crawler somewhere | egg | wildegg out of sight / an egg where you look / a wild egg hidden near you
  *   /crawler stomach                   what the nearest crawler has eaten
  *   /crawler paint <#RRGGBB|reset>     paints the nearest crawler (dyes do it too)
- *   /crawler info                      the nearest crawler's state
+ *   /crawler info                      the nearest crawler's state and exact position
+ *   /crawler highlight [on|off]        every crawler and egg glows yellow through walls; lists where they are
  *   /crawler kill                      removes every crawler
  */
 public final class Commands {
@@ -62,6 +68,9 @@ public final class Commands {
             .then(literal("wildegg").executes(Commands::wildEgg))
             .then(literal("stomach").executes(Commands::stomach))
             .then(literal("info").executes(Commands::info))
+            .then(literal("highlight").executes(c -> highlight(c, true))
+                .then(argument("state", StringArgumentType.word()).suggests((ctx, b) -> SharedSuggestionProvider.suggest(new String[] { "on", "off" }, b))
+                    .executes(c -> highlightState(c, StringArgumentType.getString(c, "state")))))
             .then(literal("kill").executes(Commands::killAll))
             .then(literal("paint").then(argument("color", StringArgumentType.word()).executes(Commands::paint)))
             .then(argument("setting", StringArgumentType.word()).suggests(SETTING_NAMES)
@@ -88,7 +97,8 @@ public final class Commands {
             "/crawler changesize <0.25-10> - resize the living crawlers and the next ones",
             "/crawler spawn [normal|black] - spawn one where you look",
             "/crawler somewhere | egg | wildegg - out of sight / an egg where you look / a wild egg near you",
-            "/crawler stomach | info | paint <#RRGGBB|reset> - the nearest crawler",
+            "/crawler stomach | info | paint <#RRGGBB|reset> - the nearest crawler (info: its exact position)",
+            "/crawler highlight [on|off] - every crawler and egg glows yellow through walls; lists where they are",
             "/crawler kill - remove every crawler",
             "/crawlerprompt on|off - your own mash prompt (client side)" }) {
             say(c, t(line, ChatFormatting.GRAY));
@@ -292,7 +302,91 @@ public final class Commands {
         EvilCrawler e = nearest(c);
         if (e == null) return 0;
         say(c, t(e.describe(), ChatFormatting.WHITE));
+        say(c, t("Position: ", ChatFormatting.GRAY).append(where(e, c.getSource().getPosition())));
         return 1;
+    }
+
+    /** Exact x, y, z (click it to put a /tp there in your chat), then its block, how far away and which dimension. */
+    static MutableComponent where(Entity e, Vec3 from) {
+        String xyz = String.format(Locale.ROOT, "%.2f %.2f %.2f", e.getX(), e.getY(), e.getZ());
+        BlockPos b = e.blockPosition();
+        MutableComponent exact = Component.literal(String.format(Locale.ROOT, "x=%.2f, y=%.2f, z=%.2f", e.getX(), e.getY(), e.getZ()))
+            .withStyle(s -> s.withColor(ChatFormatting.AQUA)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/tp @s " + xyz))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to put /tp @s " + xyz + " in your chat"))));
+        return exact.append(t(String.format(Locale.ROOT, "  (block %d %d %d, %.0f blocks away, %s)", b.getX(), b.getY(), b.getZ(),
+            e.position().distanceTo(from), e.level().dimension().location()), ChatFormatting.GRAY));
+    }
+
+    static int highlightState(CommandContext<CommandSourceStack> c, String raw) {
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        boolean on;
+        if (s.equals("on") || s.equals("1") || s.equals("true") || s.equals("yes")) on = true;
+        else if (s.equals("off") || s.equals("0") || s.equals("false") || s.equals("no")) on = false;
+        else {
+            c.getSource().sendFailure(Component.literal("Use /crawler highlight on or /crawler highlight off."));
+            return 0;
+        }
+        return highlight(c, on);
+    }
+
+    /**
+     * Debug: every crawler and egg glows yellow through walls (the "highlight" setting, drawn by each client, so
+     * everyone sees it), and here is exactly where they all are: those in your dimension one by one, nearest
+     * first, and a count for each other dimension. Only what's loaded can be found.
+     */
+    static int highlight(CommandContext<CommandSourceStack> c, boolean on) {
+        Settings.set("highlight", on ? 1 : 0);
+        Settings.save();
+        Net.broadcastSettings();
+        if (!on) {
+            say(c, t("Highlight off.", ChatFormatting.YELLOW));
+            return 1;
+        }
+        ServerLevel here = c.getSource().getLevel();
+        Vec3 from = c.getSource().getPosition();
+        List<Entity> found = new ArrayList<>(EvilCrawler.all(here));
+        int crawlers = found.size();
+        for (Entity e : here.getAllEntities()) if (e instanceof CrawlerEgg egg && egg.intact()) found.add(e);
+        int eggs = found.size() - crawlers;
+        found.sort(Comparator.comparingDouble(e -> e.position().distanceTo(from)));
+        say(c, t("Highlight on: ", ChatFormatting.YELLOW).append(t(crawlers + " crawler" + (crawlers == 1 ? "" : "s") + " and " + eggs + " egg" + (eggs == 1 ? "" : "s")
+            + " here glow yellow through walls (for everyone, as far as you can see them). /crawler highlight off to stop.", ChatFormatting.GRAY)));
+        int shown = 0;
+        for (Entity e : found) {
+            if (shown++ >= MAX_LISTED) {
+                say(c, t("... and " + (found.size() - MAX_LISTED) + " more further away.", ChatFormatting.GRAY));
+                break;
+            }
+            say(c, entry(e, from));
+        }
+        for (ServerLevel l : c.getSource().getServer().getAllLevels()) {
+            if (l == here) continue;
+            int n = EvilCrawler.all(l).size(), m = 0;
+            for (Entity e : l.getAllEntities()) if (e instanceof CrawlerEgg egg && egg.intact()) m++;
+            if (n + m > 0) say(c, t("Also in " + l.dimension().location() + ": " + n + " crawler" + (n == 1 ? "" : "s") + ", " + m + " egg" + (m == 1 ? "" : "s")
+                + " (run it there to list them).", ChatFormatting.GRAY));
+        }
+        return found.size();
+    }
+
+    static final int MAX_LISTED = 20;
+
+    /** One line of the highlight list: what it is, then where. */
+    static MutableComponent entry(Entity e, Vec3 from) {
+        MutableComponent what;
+        if (e instanceof EvilCrawler cr) {
+            List<String> tags = new ArrayList<>();
+            if (cr.getVariant() == EvilCrawler.BLACK) tags.add("black");
+            if (cr.isTamed()) tags.add("tamed");
+            if (cr.natural) tags.add("natural");
+            if (cr.rider() != null) tags.add("ridden by " + cr.rider().getName().getString());
+            what = t("Crawler" + (tags.isEmpty() ? "" : " (" + String.join(", ", tags) + ")"), ChatFormatting.DARK_RED);
+        } else {
+            CrawlerEgg egg = (CrawlerEgg) e;
+            what = t((egg.wild ? "Wild egg" : "Egg") + String.format(Locale.ROOT, ", hatches in %.0f s", egg.hatchIn()), ChatFormatting.GOLD);
+        }
+        return what.append(t(" at ", ChatFormatting.GRAY)).append(where(e, from));
     }
 
     static int paint(CommandContext<CommandSourceStack> c) {

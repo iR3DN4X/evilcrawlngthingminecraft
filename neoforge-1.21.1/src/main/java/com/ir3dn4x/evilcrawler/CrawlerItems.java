@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** The spawn menu entries: Evil Crawler, Evil Crawler (somewhere), Evil Crawler Egg. */
+/** The spawn menu entries: Evil Crawler, Evil Crawler (somewhere), Evil Crawler Egg; and the Crawler Tamer. */
 public final class CrawlerItems {
     private CrawlerItems() {}
 
@@ -175,6 +175,23 @@ public final class CrawlerItems {
             if (data != null && data.copyTag().contains("HatchIn")) {
                 tip.add(Component.translatable("item.evilcrawler.evil_crawler_egg.left", (int) data.copyTag().getDouble("HatchIn")));
             }
+        }
+    }
+
+    /**
+     * Crawler Tamer: a scrap of pale flesh, creative-only like the netherite spider's Spider Tamer. The
+     * crawler does the work when it's right-clicked with it (EvilCrawler.mobInteract): it is tamed, follows
+     * whoever tamed it, and an empty hand then climbs on to ride it.
+     */
+    public static final class Tamer extends Item {
+        public Tamer(Properties p) {
+            super(p);
+        }
+
+        @Override
+        public void appendHoverText(ItemStack s, TooltipContext ctx, List<Component> tip, TooltipFlag f) {
+            tip.add(Component.translatable("item.evilcrawler.crawler_tamer.tip"));
+            tip.add(Component.translatable("item.evilcrawler.crawler_tamer.tip2"));
         }
     }
 }

@@ -2,7 +2,6 @@ package com.ir3dn4x.evilcrawler.entity;
 
 import com.ir3dn4x.evilcrawler.EvilCrawlerMod;
 import com.ir3dn4x.evilcrawler.M;
-import com.ir3dn4x.evilcrawler.Marks;
 import com.ir3dn4x.evilcrawler.Morph;
 import com.ir3dn4x.evilcrawler.Presence;
 import com.ir3dn4x.evilcrawler.Settings;
@@ -91,9 +90,11 @@ public class EvilCrawler extends CrawlerEggs {
         if (s != null) s.remove(this);
     }
 
-    public static DriveInput driveInput(Player pilot) {
-        Marks.Mark m = Marks.peek(pilot);
-        return m != null && m.drive instanceof DriveInput d ? d : null;
+    /** How many untamed crawlers are out in this dimension: the natural spawn cap counts these. */
+    public static int wild(Level level) {
+        int n = 0;
+        for (EvilCrawler c : all(level)) if (!c.isTamed()) n++;
+        return n;
     }
 
     // ---- spawning (ENT:SpawnFunction / ENT:Initialize) ----
@@ -191,6 +192,7 @@ public class EvilCrawler extends CrawlerEggs {
         if (isRemoved()) return;
         syncFrame();
         if (tickCount % 20 == 0) refreshHealth();
+        if (isTamed() && tickCount % 20 == 0 && level() instanceof ServerLevel sl) calmFoes(sl);
         // like a monster: idle long enough far from everyone and a natural one may despawn
         if (getAct() != ACT_NONE || chasing(state)) noActionTime = 0;
         else noActionTime++;
@@ -224,6 +226,8 @@ public class EvilCrawler extends CrawlerEggs {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || getAct() == ACT_DEAD || isInvulnerableTo(source) || amount <= 0) return false;
+        // its rider's own blows (a sword's sweep right beside it) don't land on their mount
+        if (source.getEntity() != null && hasPassenger(source.getEntity())) return false;
         if (!Settings.on("killable") && amount >= getHealth()) amount = Math.max(0, getHealth() - 1);
         boolean took = super.hurt(source, amount);
         if (took) {
@@ -258,6 +262,9 @@ public class EvilCrawler extends CrawlerEggs {
 
     @Override
     public boolean isPickable() {
+        // Its own rider sits inside its hit box, and Minecraft always picks a box the eye is inside: without
+        // this, their crosshair could only ever land on their mount. Everyone else still hits it as usual.
+        if (level().isClientSide && hasPassenger(e -> e instanceof Player p && p.isLocalPlayer())) return false;
         return !isRemoved() && getAct() != ACT_DEAD;
     }
 
@@ -276,7 +283,7 @@ public class EvilCrawler extends CrawlerEggs {
         if (spawnType == net.minecraft.world.entity.MobSpawnType.NATURAL || spawnType == net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION) {
             if (!Settings.on("natural_spawns") || random.nextDouble() * 100 >= Settings.get("spawn_chance")) return false;
             double cap = Settings.get("spawn_cap");
-            if (cap > 0 && all(level.getLevel()).size() >= cap) return false;
+            if (cap > 0 && wild(level.getLevel()) >= cap) return false;
         }
         return level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL
             && net.minecraft.world.entity.monster.Monster.isDarkEnoughToSpawn(level, pos, random)
@@ -343,7 +350,7 @@ public class EvilCrawler extends CrawlerEggs {
         letGoUntil = Double.POSITIVE_INFINITY;
         regroup();
         Presence.absent(this);
-        empty();
+        ejectPassengers();
         if (level() instanceof ServerLevel sl) {
             for (int i = 0; i < 4; i++) Effects.blood(sl, pos.add(M.vectorRand(random).scale(12 * M.U)), true, 6);
             Effects.sound(this, SoundEvents.SLIME_DEATH, 80, M.randInt(random, 80, 95));
@@ -365,13 +372,12 @@ public class EvilCrawler extends CrawlerEggs {
     public void remove(RemovalReason reason) {
         if (!level().isClientSide) {
             if (getAct() != ACT_NONE && getAct() != ACT_DEAD && getAct() != ACT_OUT) release();
-            empty();
             Presence.absent(this);
         }
         super.remove(reason);
     }
 
-    // ---- the colour tool: a dye paints this crawler ----
+    // ---- right-clicking it: a dye paints it, the Crawler Tamer tames it, and tamed, an empty hand climbs on ----
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack s = player.getItemInHand(hand);
@@ -382,7 +388,69 @@ public class EvilCrawler extends CrawlerEggs {
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if (s.is(EvilCrawlerMod.TAMER_ITEM.get())) {
+            if (!level().isClientSide && !isTamed()) tame(player);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        if (isTamed() && s.isEmpty() && !isVehicle() && getAct() != ACT_DEAD) {
+            if (!level().isClientSide) player.startRiding(this);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         return super.mobInteract(player, hand);
+    }
+
+    // ---- tamed (the Crawler Tamer), the way the netherite spider is tamed ----
+
+    /**
+     * Tamed for good (it is saved that way): it drops whatever it had hold of, calms down, never goes for
+     * anyone again, follows whoever tamed it, can be ridden, and stays put when nobody is near.
+     */
+    public void tame(Player by) {
+        if (!(level() instanceof ServerLevel sl) || isTamed() || getAct() == ACT_DEAD) return;
+        now = EvilCrawlerMod.now();
+        setTamed(true);
+        owner = by.getUUID();
+        natural = false;
+        setPersistenceRequired();
+        if (getAct() != ACT_NONE && getAct() != ACT_OUT) release();
+        setPrey(null);
+        grudge = null;
+        hunted = null;
+        anger = 0;
+        if (getRageUntil() > now) setRageUntil(now);
+        trail = null;
+        goal = null;
+        way = null;
+        detourUntil = Double.NaN;
+        breachUntil = 0;
+        if (getAct() == ACT_NONE) setState("roam");
+        calmFoes(sl);
+        sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, pos.x, pos.y + 0.5, pos.z, 9, 1.2, 1.2, 1.2, 0.02);
+        sl.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PLAYER_LEVELUP, net.minecraft.sounds.SoundSource.NEUTRAL, 1.0f, 1.2f);
+        by.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.evilcrawler.tamed"), true);
+    }
+
+    /** Mobs that had a tamed crawler as their target leave it be (and the "mobs fight back" goal skips tamed ones). */
+    void calmFoes(ServerLevel sl) {
+        for (net.minecraft.world.entity.Mob m : sl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, getBoundingBox().inflate(48), m -> m.getTarget() == this)) {
+            m.setTarget(null);
+        }
+    }
+
+    // ---- the rider's seat ----
+    static final double SEAT_LIFT = 0.15, SEAT_LIFT_PER_SIZE = 0.15, SEAT_HANG = 1.2;
+
+    /**
+     * Where the rider sits (Minecraft puts the rider's hips here): on its back, just off the body along its
+     * up. On a wall that is at its side, lowered so the rider's middle is level with the body.
+     */
+    @Override
+    public Vec3 getPassengerRidingPosition(Entity passenger) {
+        Vec3 up = level().isClientSide ? curUp : bodyUp;
+        if (up == null || up.lengthSqr() < 0.5) up = M.UP;
+        Vec3 body = level().isClientSide ? renderBody(1) : pos;
+        double lift = SEAT_LIFT + SEAT_LIFT_PER_SIZE * size();
+        return body.add(M.norm(up).scale(lift)).subtract(0, SEAT_HANG * (1 - up.y) * 0.5, 0);
     }
 
     // ---- saving ----
@@ -409,6 +477,8 @@ public class EvilCrawler extends CrawlerEggs {
         if (master != null) tag.putUUID("Master", master);
         tag.putInt("Variant", getVariant());
         tag.putBoolean("Natural", natural);
+        tag.putBoolean("Tamed", isTamed());
+        if (owner != null) tag.putUUID("Owner", owner);
     }
 
     @Override
@@ -437,6 +507,8 @@ public class EvilCrawler extends CrawlerEggs {
         if (tag.hasUUID("Master")) master = tag.getUUID("Master");
         if (tag.contains("Variant")) setVariant(tag.getInt("Variant"));
         natural = tag.getBoolean("Natural");
+        setTamed(tag.getBoolean("Tamed"));
+        if (tag.hasUUID("Owner")) owner = tag.getUUID("Owner");
     }
 
     // ---- client ----
@@ -472,6 +544,19 @@ public class EvilCrawler extends CrawlerEggs {
         return getBoundingBox().inflate(10 * Math.max(1, size()));
     }
 
+    // ---- /crawler highlight: it glows yellow through walls (Minecraft's own glowing outline, drawn by each client) ----
+    public static final int HIGHLIGHT = 0xFFFF55;
+
+    @Override
+    public boolean isCurrentlyGlowing() {
+        return super.isCurrentlyGlowing() || (level().isClientSide && Settings.on("highlight"));
+    }
+
+    @Override
+    public int getTeamColor() {
+        return level().isClientSide && Settings.on("highlight") ? HIGHLIGHT : super.getTeamColor();
+    }
+
     @Override
     public boolean shouldRenderAtSqrDistance(double d) {
         double r = 160 * Math.max(1, size());
@@ -495,7 +580,9 @@ public class EvilCrawler extends CrawlerEggs {
     public String describe() {
         double now = EvilCrawlerMod.now();
         String[] acts = { "none", "strike", "drag", "feed", "grapple", "stun", "sear", "out", "dead" };
-        return (getVariant() == BLACK ? "[black] " : "") + (natural ? "[natural] " : "") + String.format("state=%s act=%s pace=%.2f hp=%.0f/%.0f size=%.2f hungry=%s anger=%.0f tired=%.2f hits=%d blows=%.1f stings=%.1f fled=%.0f%s%s",
+        Player r = rider();
+        return (getVariant() == BLACK ? "[black] " : "") + (natural ? "[natural] " : "") + (isTamed() ? "[tamed] " : "")
+            + (r != null ? "[ridden by " + r.getName().getString() + "] " : "") + String.format("state=%s act=%s pace=%.2f hp=%.0f/%.0f size=%.2f hungry=%s anger=%.0f tired=%.2f hits=%d blows=%.1f stings=%.1f fled=%.0f%s%s",
             state, acts[Math.max(0, Math.min(8, getAct()))], pace, getHealth(), getMaxHealth(), size(), isHungry(), anger, tired,
             hits == null ? 0 : hits.size(), blows, stings, fled, raging(now) ? String.format(" RAGING %.0fs", getRageUntil() - now) : "",
             goal != null ? String.format(" goal %.1f blocks away", goal.distanceTo(pos)) : "");

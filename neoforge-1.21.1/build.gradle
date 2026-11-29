@@ -14,7 +14,7 @@ plugins {
 }
 
 group = 'com.ir3dn4x'
-version = '1.0.0'
+version = '1.0.3'
 
 base {
     archivesName = 'evilcrawler_neoforge_1.21.1'

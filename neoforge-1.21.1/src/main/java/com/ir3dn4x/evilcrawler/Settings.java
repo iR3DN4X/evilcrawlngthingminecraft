@@ -55,6 +55,7 @@ public final class Settings {
         toggle("tear", 1, "Tears through things", "Crawlers chasing someone rip through glass, panes, leaves, wool and wooden blocks in their way (when mobGriefing is on)");
         toggle("throw", 1, "Throws props", "Raging crawlers, and ones being run off, fling loose things (items, boats, minecarts, armour stands, TNT) at whoever's after them");
         toggle("eat_corpses", 1, "Eats corpses", "Hungry crawlers drag off and eat bodies they find, and come back for ones they dropped");
+        toggle("drag_prey", 1, "Drags its prey off", "A crawler carries what it catches somewhere quiet (for up to 15 seconds) before it eats it, as in the original, and carries it off again if a player in survival comes close while it eats. At 0 it eats right where it caught it, whoever is watching");
         toggle("victim_voices", 1, "Victims cry out", "Grabbed mobs and players cry out while it has them");
         add("struggle_time", 3.5, 0.5, 15, 1, "Struggle time", "Seconds a grabbed player has to fight free before going under");
         add("sedate_time", 10, 0.1, 60, 1, "Sedate time", "Seconds a held mob takes to go under");
@@ -84,7 +85,6 @@ public final class Settings {
         add("egg_time", 60, 1, 600, 0, "Egg gestation", "Seconds an egg takes to hatch into a crawler. Eggs have 10 health: they can be knocked loose, picked up (right click) and put down again, and break when hit or slammed. A broken egg spills bones and a dead hatchling");
         toggle("abdomen", 0, "Stomach", "Gives crawlers a stomach where the legs meet, with a mouth underneath that it feeds through");
         toggle("integrate", 0, "Integration mode", "Crawlers take bodies in whole instead of tearing them apart, and keep them. Everyone it's eaten makes it a bit bigger, sharper and quicker to take the next one");
-        toggle("pilot", 0, "Eaten players take over (integration)", "In integration mode, the first player a crawler finishes eating ends up driving it. Move, sprint, jump to leap, attack to strike, hold sneak to let go and respawn");
         DEFS.add(new Def("flesh_color", 5908524, 0, 16777215, 0, true, "Flesh colour", "Colour of its flesh (hex RRGGBB). Dyes paint single crawlers over this"));
         BY_NAME.put("flesh_color", DEFS.get(DEFS.size() - 1));
         VALUES.put("flesh_color", 5908524.0);
@@ -101,9 +101,10 @@ public final class Settings {
         add("black_chance", 25, 0, 100, 0, "Black variant (%)", "Chance a new crawler is the black variant, the same thing in black. Rolled for natural spawns, eggs and spawn items alike");
         toggle("natural_spawns", 1, "Spawns naturally", "Crawlers spawn on their own in the dark like any hostile mob, in every dimension: the Overworld, the Nether, the End and modded ones");
         add("spawn_chance", 100, 0, 100, 0, "Spawn chance (%)", "How often a natural spawn that picked a crawler goes ahead. Lower it to make them rarer");
-        add("spawn_cap", 3, 0, 50, 0, "Natural spawn cap", "Most crawlers there can be in one dimension before natural spawning stops. Eggs keep to the population cap instead. At 0 there is no cap");
+        add("spawn_cap", 3, 0, 50, 0, "Natural spawn cap", "Most wild crawlers there can be in one dimension before natural spawning stops (tamed ones don't count). Eggs keep to the population cap instead. At 0 there is no cap");
         toggle("wild_eggs", 1, "Wild eggs", "Eggs turn up on their own in dark, hidden corners near players, and hatch unless someone finds them first");
         add("wild_egg_minutes", 15, 1, 240, 0, "Wild egg time", "Average minutes between wild eggs turning up near each player");
+        add("ride_speed", 12, 1, 40, 1, "Ride speed", "Blocks per second a tamed crawler goes while you ride it (a sprinting player runs about 5.6). Tame one with the Crawler Tamer, then right-click it with an empty hand");
 
         // iR3DN4X's Evil API - presence (ported from the Garry's Mod Evil API's sh_presence.lua)
         add("presence_fear", 1, 0, 5, 2, "Mob fear", "How easily mobs get scared of anything evil, and how long it stays with them. At 0 nothing scares them");
@@ -113,6 +114,7 @@ public final class Settings {
         toggle("debug", 0, "Debug", "Master debug: reports every egg-laying check with its numbers and thresholds, and shows the crawler's state and goal");
         toggle("debug_probes", 0, "Debug probes", "Draw the surface probes as particles");
         toggle("debug_scent", 0, "Debug scent", "Draw scent trails and the crawler's goal line");
+        toggle("highlight", 0, "Highlight", "Debug: every crawler and egg glows yellow through walls, for everyone, so you can find them. /crawler highlight turns it on and lists exactly where they all are; /crawler highlight off turns it off");
         toggle("puppet", 0, "Puppet", "Debug: every crawler walks to wherever the player who spawned it is aiming and attacks mobs near there, instead of hunting on its own");
     }
 

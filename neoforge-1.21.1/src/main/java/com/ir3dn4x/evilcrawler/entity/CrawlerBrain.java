@@ -11,7 +11,6 @@ import com.ir3dn4x.evilcrawler.Trace;
 import com.ir3dn4x.evilcrawler.Victims;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -33,7 +32,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
-import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -70,7 +68,11 @@ public abstract class CrawlerBrain extends CrawlerBody {
     static final double HIDE_SPREAD_LO = 2.0 / 3, HIDE_SPREAD_HI = 4.0 / 3, HIDE_SIGHT = 1500, HIDE_CEILING = 3, SEEN_RESET = 1;
     static final double ANGER_MAX = 3, ANGER_FADE = 180, ANGER_PACE = 0.15, KNOW_PACE = 0.15;
     static final double RAGE_WINDOW = 30, RAGE_REACH = 110, OUT_SPREAD_LO = 0.8, OUT_SPREAD_HI = 1.2, RISE_TIME = 1.2, TIRED_SLOW = 0.5;
-    static final double BASH_GAP = 2, LISTEN_TIME = 12, MUFFLE = 0.5, PILOT_PACE_LO = 0.35, PILOT_PACE_HI = 1, PILOT_LEAP = 300;
+    static final double BASH_GAP = 2, LISTEN_TIME = 12, MUFFLE = 0.5;
+    /** A tamed crawler sets off after its owner past FOLLOW_FAR and settles inside FOLLOW_NEAR (units); it hurries the further behind it is. */
+    static final double FOLLOW_FAR = 360, FOLLOW_NEAR = 180, FOLLOW_PACE_LO = 0.25, FOLLOW_PACE_HI = 0.9, FOLLOW_HURRY = 900;
+    /** A ridden crawler heads for a point this many body heights ahead along its surface. */
+    static final double RIDE_AHEAD = 4;
     static final double VISIT_CELL = 512, VISIT_FORGET = 120;
     static final int HEADINGS = 6;
     static final double TEAR_STALL = 0.75, TEAR_LAPSE = 2, TEAR_GAP = 0.5, TEAR_TIME_LO = 1.5, TEAR_TIME_HI = 5, TEAR_MASS = 400;
@@ -107,9 +109,10 @@ public abstract class CrawlerBrain extends CrawlerBody {
         RHYTHM.put("rage", new Rhythm(1.3, null, null, null));
         RHYTHM.put("out", new Rhythm(0, null, null, null));
         RHYTHM.put("dead", new Rhythm(0, null, null, null));
+        RHYTHM.put("follow", new Rhythm(FOLLOW_PACE_LO, null, null, null));
         String[] names = { "roam", "search", "listen", "scavenge", "track", "chase", "hunt", "strike", "drag", "feed", "flee", "hide",
-            "grapple", "stunned", "watch", "rage", "out", "dead" };
-        int[] moods = { 0, 1, 1, 1, 1, 2, 2, 2, 2, 1, 2, 0, 2, 0, 2, 2, 0, 0 };
+            "grapple", "stunned", "watch", "rage", "out", "dead", "follow" };
+        int[] moods = { 0, 1, 1, 1, 1, 2, 2, 2, 2, 1, 2, 0, 2, 0, 2, 2, 0, 0, 0 };
         for (int i = 0; i < names.length; i++) MOOD_OF.put(names[i], moods[i]);
     }
 
@@ -180,13 +183,10 @@ public abstract class CrawlerBrain extends CrawlerBody {
     abstract Vec3 approach(Entity corpse, double now);
     abstract double knows(String trick);
     abstract void release();
-    abstract Player piloted();
-    abstract void pilotStrike(Player pilot, Vec3 aim);
     abstract void murmur(double now);
     abstract void ponderAct(double now);
     abstract boolean eggSeek(double now);
     abstract Vec3 findLair(Vec3 threat);
-    abstract void empty();
     abstract void die();
 
     // ---- helpers for other entities ----
@@ -549,11 +549,8 @@ public abstract class CrawlerBrain extends CrawlerBody {
             ponderAct(now);
             return;
         }
-        if (piloted() != null) {
-            goal = null;
-            way = null;
-            trail = null;
-            setPrey(null);
+        if (isTamed()) {
+            follow(now);
             return;
         }
         if ("rage".equals(state) && rampage(now)) return;
@@ -1200,7 +1197,10 @@ public abstract class CrawlerBrain extends CrawlerBody {
     /** ENT:Steer() */
     @Override
     Object[] steer() {
+        rideFacing = null;
         if (off) return new Object[] { null, 0.0, SNAP };
+        Player rider = rider();
+        if (rider != null) return ride(rider);
         double now = this.now;
         if (now >= nextThought) {
             nextThought = now + (pace > 0.3 ? QUICK_INTERVAL : THINK_INTERVAL);
@@ -1209,8 +1209,6 @@ public abstract class CrawlerBrain extends CrawlerBody {
             checkProgress(now);
             if (Settings.on("debug_scent") || Settings.on("debug")) Debug.goal(this);
         }
-        Player pilot = piloted();
-        if (pilot != null && (getAct() == ACT_NONE || jabbing != null)) return drive(pilot, now);
 
         double burst = Settings.get("burst") * M.U * winded();
         if (!Double.isNaN(detourUntil) && now < detourUntil) {
@@ -1226,7 +1224,6 @@ public abstract class CrawlerBrain extends CrawlerBody {
         return new Object[] { target, pc * burst, SNAP };
     }
 
-    Vec3 jabbing;
     double holdLag;
 
     /** The scent node it is following (crawler.Trail), for the scent view. */
@@ -1246,6 +1243,8 @@ public abstract class CrawlerBrain extends CrawlerBody {
             Effects.sound(this, PAIN_SOUNDS[random.nextInt(PAIN_SOUNDS.length)], 85, M.randInt(random, 135, 155));
         }
         if (off) return;
+        // tamed: it takes the hit, but doesn't run, rage or turn on anyone
+        if (isTamed()) return;
         if (getAct() == ACT_OUT) {
             blame(attacker);
             if (attacker instanceof Player) blows += 1;
@@ -1408,7 +1407,7 @@ public abstract class CrawlerBrain extends CrawlerBody {
     /** Burnable(ent): who a rage can go for. */
     boolean burnable(Entity ent) {
         if (ent == null || ent.isRemoved() || !(ent instanceof Player || creature(ent))) return false;
-        if (Victims.isVictim(ent)) return false;
+        if (Victims.isVictim(ent) || isTamed()) return false;
         if (ent instanceof Player p) {
             return p.isAlive() && !ignoresPlayers() && !godMode(p) && !p.isSpectator();
         }
@@ -1617,37 +1616,73 @@ public abstract class CrawlerBrain extends CrawlerBody {
         }
     }
 
-    // ---- being driven (pilot mode) ----
-    /** What the pilot is pressing: forward, side (-1..1), look direction, buttons. */
-    public static final class DriveInput {
-        public float fwd, side;
-        public Vec3 aim = new Vec3(1, 0, 0), up = M.UP, right = new Vec3(0, 0, 1);
-        public boolean attack, jump, sprint;
+    // ---- tamed (the Crawler Tamer): following its owner about, and being ridden ----
+
+    /** Whoever tamed it, while they're in this world and not spectating. */
+    Player owner() {
+        if (owner == null) return null;
+        Player p = level().getPlayerByUUID(owner);
+        return p != null && p.isAlive() && !p.isSpectator() ? p : null;
     }
 
-    /** ENT:Drive(pilot, now) */
-    Object[] drive(Player pilot, double now) {
-        DriveInput input = EvilCrawler.driveInput(pilot);
-        if (input == null) return new Object[] { null, 0.0, SNAP };
-        Vec3 p = pos, up = bodyUp;
-        Vec3 aim = input.aim;
-        if (input.attack) pilotStrike(pilot, aim);
-        if (input.jump) {
-            Trace.Hit tr = trace(p, p.add(aim.scale(LEAP_RANGE * M.U)));
-            Vec3 to = tr.pos.subtract(aim.scale(16 * M.U));
-            if (tr.hit && to.subtract(p).dot(up) < 0 && to.distanceTo(p) / M.U < PILOT_LEAP) {
-                Vec3 dir = M.flat(aim, up);
-                if (dir.lengthSqr() < 0.01) dir = facing;
-                dir = M.norm(dir);
-                to = trace(p, p.add(dir.scale(PILOT_LEAP * M.U))).pos.subtract(dir.scale(16 * M.U));
-            }
-            if (leap(to, now, true)) return new Object[] { null, 0.0, SNAP };
+    /**
+     * A tamed crawler's whole thought: keep near whoever tamed it. It goes for nobody, player or mob. It
+     * sets off after its owner once they're FOLLOW_FAR away, hurrying the further behind it is, and
+     * settles again inside FOLLOW_NEAR. With its owner gone it stays where it is.
+     */
+    void follow(double now) {
+        setPrey(null);
+        trail = null;
+        retrace = null;
+        taunt = null;
+        noise = null;
+        hunted = null;
+        grudge = null;
+        closing = null;
+        puppeting = false;
+        Player o = owner();
+        double d = o == null ? 0 : center(o).distanceTo(pos) / M.U;
+        boolean going = "follow".equals(state);
+        if (o == null || d < FOLLOW_NEAR || (!going && d < FOLLOW_FAR)) {
+            if (!"roam".equals(state)) setState("roam");
+            goal = null;
+            way = null;
+            detourUntil = Double.NaN;
+            return;
         }
-        Vec3 ahead = M.flat(aim, up).add(M.flat(input.up, up).scale(Math.max(0, -aim.dot(up))));
-        Vec3 wish = M.norm(ahead).scale(M.clamp(input.fwd, -1, 1)).add(M.norm(M.flat(input.right, up)).scale(M.clamp(input.side, -1, 1)));
-        if (wish.lengthSqr() < 0.01) return new Object[] { null, 0.0, SNAP };
-        double pc = input.sprint ? PILOT_PACE_HI : PILOT_PACE_LO;
-        return new Object[] { p.add(M.norm(wish).scale(bodyHeight * 4 * M.U)), pc * Settings.get("burst") * M.U * winded(), SNAP };
+        setState("follow");
+        pace = M.clamp((d - FOLLOW_NEAR) / FOLLOW_HURRY, FOLLOW_PACE_LO, FOLLOW_PACE_HI);
+        goal = o.position();
+        lastKnown = goal;
+    }
+
+    /**
+     * Ridden: steered the way the netherite spider is. W/S drive it the way the rider is facing and A/D
+     * strafe across that while it turns to face the same way, so it goes in any direction (omni). The keys
+     * come in the vanilla ride-input packet: zza is forward, xxa > 0 is LEFT (vanilla's own getInputVector
+     * reads them that way), as signed floats, so a controller stick works part-way too. No keys, it stops.
+     * On a wall the floor is simply turned up onto it: facing the wall, W climbs and S comes down, and A/D
+     * go along it; facing away from it, W goes down.
+     */
+    Object[] ride(Player rider) {
+        setPrey(null);
+        puppeting = false;
+        if (getAct() != ACT_NONE) return new Object[] { null, 0.0, SNAP };
+        double forward = M.clamp(rider.zza, -1, 1), strafe = M.clamp(rider.xxa, -1, 1);
+        if (forward * forward + strafe * strafe < 1e-4) return new Object[] { null, 0.0, SNAP };
+        float yaw = rider.getYRot();
+        Vec3 ahead = surfaceWay(Vec3.directionFromRotation(0, yaw));
+        Vec3 left = surfaceWay(Vec3.directionFromRotation(0, yaw - 90));
+        Vec3 wish = ahead.scale(forward).add(left.scale(strafe));
+        if (wish.lengthSqr() < 1e-4) return new Object[] { null, 0.0, SNAP };
+        if (ahead.lengthSqr() > 0.5) rideFacing = ahead;
+        return new Object[] { pos.add(M.norm(wish).scale(bodyHeight * RIDE_AHEAD * M.U)), Settings.get("ride_speed"), SNAP };
+    }
+
+    /** A level direction turned onto the surface it clings to, the same way the floor turns to become that surface. */
+    Vec3 surfaceWay(Vec3 level) {
+        Vec3 d = M.turn(M.UP, level, bodyUp, 1)[1];
+        return M.norm(M.flat(d, bodyUp));
     }
 
     /** ENT:PuppetGoal(): where the player who spawned it is aiming. */

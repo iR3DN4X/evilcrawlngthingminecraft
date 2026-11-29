@@ -27,16 +27,10 @@ public final class Marks {
         public double shrugAt = Double.NEGATIVE_INFINITY;
         /** EvilCrawlerHolder: held by a crawler (Holder(ply), the HELD_VAR) */
         public EvilCrawler holder;
-        /** EvilCrawlerInside: the crawler it is driving or kept inside (pilot) */
-        public EvilCrawler inside;
         /** Footstep noise pacing */
         public double nextStep;
         /** A player's velocity measured on the server, blocks per second (GetVelocity). */
         public net.minecraft.world.phys.Vec3 velocity, lastPos;
-        /** Holding sneak to let go while driving (EvilCrawlerLetGo). */
-        public double letGoSince = Double.NaN;
-        /** The pilot's last input (EvilCrawlerDrive). */
-        public Object drive;
     }
 
     private static final Map<Entity, Mark> MARKS = new WeakHashMap<>();

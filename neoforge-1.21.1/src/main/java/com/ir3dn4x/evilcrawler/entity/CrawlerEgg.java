@@ -95,6 +95,28 @@ public class CrawlerEgg extends Entity {
         return entityData.get(HATCH_IN);
     }
 
+    /** Still whole and waiting to hatch (not broken open, not hatched). */
+    public boolean intact() {
+        return !broken && !hatched;
+    }
+
+    // ---- /crawler highlight: it glows yellow through walls, like the crawlers ----
+    @Override
+    public boolean isCurrentlyGlowing() {
+        return super.isCurrentlyGlowing() || (level().isClientSide && Settings.on("highlight"));
+    }
+
+    @Override
+    public int getTeamColor() {
+        return level().isClientSide && Settings.on("highlight") ? EvilCrawler.HIGHLIGHT : super.getTeamColor();
+    }
+
+    /** Highlighted, it is drawn as far off as it is sent to the client (8 chunks), not just the ~50 blocks a thing its size gets. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double d) {
+        return (level().isClientSide && Settings.on("highlight")) || super.shouldRenderAtSqrDistance(d);
+    }
+
     /** Planted by a crawler (LayAt) or placed by a player: resting on the face, glued if it's a wall or ceiling. */
     public void lay(Vec3 at, Vec3 normal, Vec3 longAxis, UUID master) {
         Vec3 n = M.norm(normal);

@@ -1,6 +1,5 @@
 package com.ir3dn4x.evilcrawler.entity;
 
-import com.ir3dn4x.evilcrawler.EvilCrawlerMod;
 import com.ir3dn4x.evilcrawler.M;
 import com.ir3dn4x.evilcrawler.Morph;
 import com.ir3dn4x.evilcrawler.Settings;
@@ -13,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -41,7 +41,6 @@ public abstract class CrawlerBody extends Mob {
     public static final double BELLY_WIDE = 0.32, BELLY_TALL = 0.26;
     public static final double SLURP_TIME = 0.9, TAKEN_GROW = 0.25, TAKEN_WITS = 0.06;
     public static final int TAKEN_MAX = 10;
-    public static final double LET_GO_TIME = 1.5;
     /** How long the body lingers after it dies: legs curl (1.5 s), it rots away, then it vanishes. */
     public static final double VANISH_TIME = 2.6;
 
@@ -103,7 +102,8 @@ public abstract class CrawlerBody extends Mob {
     static final EntityDataAccessor<Boolean> SWIMMING = SynchedEntityData.defineId(CrawlerBody.class, EntityDataSerializers.BOOLEAN);
     static final EntityDataAccessor<Integer> GORGED = SynchedEntityData.defineId(CrawlerBody.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> TAKEN = SynchedEntityData.defineId(CrawlerBody.class, EntityDataSerializers.INT);
-    static final EntityDataAccessor<Integer> PILOT = SynchedEntityData.defineId(CrawlerBody.class, EntityDataSerializers.INT);
+    /** Tamed with the Crawler Tamer: it follows whoever tamed it, never goes for anyone, and can be ridden. */
+    static final EntityDataAccessor<Boolean> TAMED = SynchedEntityData.defineId(CrawlerBody.class, EntityDataSerializers.BOOLEAN);
     static final EntityDataAccessor<Vector3f> STAB_AT = SynchedEntityData.defineId(CrawlerBody.class, EntityDataSerializers.VECTOR3);
     static final EntityDataAccessor<Float> BORN = SynchedEntityData.defineId(CrawlerBody.class, EntityDataSerializers.FLOAT);
     static final EntityDataAccessor<Boolean> RUNT = SynchedEntityData.defineId(CrawlerBody.class, EntityDataSerializers.BOOLEAN);
@@ -131,7 +131,7 @@ public abstract class CrawlerBody extends Mob {
         b.define(SWIMMING, false);
         b.define(GORGED, 0);
         b.define(TAKEN, 0);
-        b.define(PILOT, -1);
+        b.define(TAMED, false);
         b.define(STAB_AT, new Vector3f());
         b.define(BORN, 0f);
         b.define(RUNT, false);
@@ -226,13 +226,17 @@ public abstract class CrawlerBody extends Mob {
         if (entityData.get(VICTIM) != id) entityData.set(VICTIM, id);
     }
 
-    public Entity getPilot() {
-        int id = entityData.get(PILOT);
-        return id < 0 ? null : level().getEntity(id);
+    public boolean isTamed() {
+        return entityData.get(TAMED);
     }
 
-    void setPilot(Entity e) {
-        entityData.set(PILOT, e == null ? -1 : e.getId());
+    void setTamed(boolean v) {
+        entityData.set(TAMED, v);
+    }
+
+    /** The player riding it (only a tamed crawler can be ridden), or null. */
+    public Player rider() {
+        return getFirstPassenger() instanceof Player p ? p : null;
     }
 
     /** StabAt is kept relative to the body so it stays exact far from the world origin. */
@@ -297,6 +301,10 @@ public abstract class CrawlerBody extends Mob {
     double letGoUntil;
     Vec3 spawnUp;
     UUID master;
+    /** Whoever tamed it: the one a tamed crawler follows around. */
+    UUID owner;
+    /** While a rider is steering: the way they're facing, on the surface it clings to. It turns to face it. */
+    Vec3 rideFacing;
     boolean stillborn;
     Morph morph;
     final Stomach stomach = new Stomach();
@@ -320,6 +328,10 @@ public abstract class CrawlerBody extends Mob {
     static final double[] LEVELS = { 1, 0.5, 0.25 };
     static final double AHEAD = 1.5, ROOM_PAD = 40, ROOM_MIN = 10, SQUEEZED = 0.35, DUCK_RATE = 12, RISE_RATE = 4;
     static final double FACING_DOT = -0.5, GAP_GRIP = 0.1, GAP_HOLD = 2;
+    /** Ridden, it only grips surfaces facing up at least this much (floors and walls, not ceilings: the rider stays upright). */
+    static final double RIDDEN_GRIP = -0.3;
+    /** How fast a ridden crawler turns to face where its rider is facing. */
+    static final double RIDE_TURN = 8;
     static final double SWIM_PACE = 0.6, SWIM_PUSH = 9, SWIM_DRAG = 1.6, SWIM_TURN = 5, SURFACE = 8, SINK = -20, SINK_GRAVITY = 0.15;
     static final Vec3[] DOWN, RING;
     static final double[] WRAP_DEPTHS = { 1.15, 1.6 };
@@ -369,11 +381,13 @@ public abstract class CrawlerBody extends Mob {
         double reach = h * PROBE_REACH;
         double[] acc = new double[7]; // normal xyz, point xyz, grip
         boolean debug = Settings.on("debug_probes") || Settings.on("debug");
+        boolean ridden = rider() != null;
         class Probe {
             boolean probe(Vec3 from, Vec3 dir, double len, double weight) {
                 Trace.Hit tr = trace(from, from.add(dir.scale(len * M.U)));
                 if (!tr.hit || tr.startSolid || tr.noDraw) return false;
                 if (tr.isSwinging()) return false;
+                if (ridden && tr.normal.y < RIDDEN_GRIP) return false;
                 if (debug) Debug.probe(CrawlerBody.this, from, tr.pos);
                 double near = 1 - Math.min(1, tr.pos.distanceTo(p) / (reach * M.U));
                 double w = weight * near * near;
@@ -564,7 +578,10 @@ public abstract class CrawlerBody extends Mob {
             if (!p.equals(want)) vel = vel.scale(Math.exp(-dt * 6));
         }
 
-        if (!falling && !swim && vel.lengthSqr() > sq(10)) {
+        if (!falling && !swim && rideFacing != null) {
+            // ridden: it faces the way its rider is facing, whichever way it's going (it can strafe)
+            fwd = M.lerp(M.ease(dt, RIDE_TURN), fwd, rideFacing);
+        } else if (!falling && !swim && vel.lengthSqr() > sq(10)) {
             fwd = M.lerp(M.ease(dt, 6 * rush), fwd, M.norm(vel));
         }
         fwd = fwd.subtract(up.scale(fwd.dot(up)));

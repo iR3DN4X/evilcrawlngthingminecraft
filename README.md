@@ -17,8 +17,18 @@ Hurt it and it runs, hides and comes back. Six hits and it **rages**; six more i
 it out**, and six from players **finish it** — or simply beat down its 100 health. It **learns**:
 dodge it, outrun it or slip its grip, and the crawler that finally eats you learns those tricks.
 It spawns in the dark in **every dimension** — the Overworld, the Nether, the End and modded ones —
-one in four is the **black variant**, and its **eggs** turn up in hidden corners and hatch. All
-**59 settings** are live chat commands under `/crawler`, saved to `config/evilcrawler.json`.
+one in four is the **black variant**, and its **eggs** turn up in hidden corners and hatch.
+
+**Tame one and ride it.** Right-click a crawler with the **Crawler Tamer** (a scrap of pale flesh, in
+the creative tab) and it follows you around, never attacking anyone; right-click it with an empty
+hand to climb on — **W/A/S/D in any direction, the mouse steers**, and it carries you up walls.
+**`/crawler highlight`** makes every crawler and egg glow yellow through walls and lists exactly where
+each one is. All **61 settings** are live chat commands under `/crawler`, saved to
+`config/evilcrawler.json`.
+
+**Current version: 1.0.3** — taming and riding (in place of the original's pilot mode),
+`/crawler highlight`, and creative players no longer interrupt its meals. The full changelog is at the
+end of [`CURSEFORGE_LISTING.md`](CURSEFORGE_LISTING.md).
 
 **Bedrock Edition:** not yet — planned once the Java version settles.
 
@@ -94,5 +104,6 @@ License requires. It covers his original work; it does not make this port MIT.
   among them Nieop, who coded the eggs; every one of them is named in [`LICENSE.md`](LICENSE.md).
 - **iR3DN4X** — mod author: the Minecraft port, and the Minecraft additions — 100 health and an
   armour-reduced 8-heart bite, experience on death, `/crawler changesize`, the black variant,
-  natural spawning in every dimension, wild eggs, dye painting, and every setting as a chat
-  command.
+  natural spawning in every dimension, wild eggs, taming and riding (the Crawler Tamer),
+  `/crawler highlight` and exact positions in `/crawler info`, the `drag_prey` switch, dye painting,
+  and every setting as a chat command.

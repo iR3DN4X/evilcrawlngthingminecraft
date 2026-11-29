@@ -56,7 +56,7 @@ public abstract class CrawlerAttack extends CrawlerBrain {
     static final double RING_GAP = 1, CRAVE_GAP = 2, CRAVE_CLOSER = 48, GIVE_UP = 10, SHUN_TIME = 60;
     static final double SPIT_DELAY_LO = 1, SPIT_DELAY_HI = 2, SPIT_SPEED_LO = 120, SPIT_SPEED_HI = 280;
     static final int MAX_BONES = 60, MAX_VOICES = 12;
-    static final double MURMUR_GAP_LO = 25, MURMUR_GAP_HI = 60, PILOT_STRIKE_GAP = 0.25, PILOT_AIM = 0.85, JAB_RADIUS = 40;
+    static final double MURMUR_GAP_LO = 25, MURMUR_GAP_HI = 60;
     /** NIP_DAMAGE was out of a Garry's Mod player's 100 health; here it is the same share of a player's 20. */
     static final double HEALTH_SCALE = 0.2;
     /** BONES: how many bones each eaten part spits out (skull, scapulas and rib, ribs and spine, spine). */
@@ -91,7 +91,7 @@ public abstract class CrawlerAttack extends CrawlerBrain {
     double actDeadline, feedUntil, stunUntil;
     final List<Corpse.Voice> voices = new ArrayList<>();
     final List<Float> voicePitch = new ArrayList<>();
-    double nextMurmur = Double.NaN, nextPilotStrike;
+    double nextMurmur = Double.NaN;
     public boolean eggReady;
     static final List<Entity> SPAT = new ArrayList<>();
 
@@ -133,7 +133,7 @@ public abstract class CrawlerAttack extends CrawlerBrain {
     /** ENT:Wants(ply) */
     @Override
     boolean wants(Player ply) {
-        if (ignoresPlayers() || godMode(ply)) return false;
+        if (ignoresPlayers() || godMode(ply) || isTamed()) return false;
         boolean digesting = now - fedAt < Settings.get("digest_time");
         return !digesting || ply == grudge;
     }
@@ -240,10 +240,6 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         Entity victim = getVictim();
         if (victim != null && Victims.victimOf(victim) == this) Victims.setVictimOf(victim, null);
         if (victim instanceof Corpse c && c.rotting() && !devoured) leftover = victim;
-        if (victim instanceof Corpse c && !devoured && c.playerId != null) {
-            Player p = level().getPlayerByUUID(c.playerId);
-            if (p != null) letGoOf(p);
-        }
         if (victim instanceof Player p) letGo(p);
         setVictim(null);
         setAct(ACT_NONE);
@@ -252,7 +248,6 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         biteStage = null;
         bitePart = null;
         devoured = false;
-        jabbing = null;
         snaggedSince = Double.NaN;
     }
 
@@ -393,7 +388,7 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         carryDir = M.norm(c.subtract(pos));
         eaten = 0;
         if (corpse instanceof Corpse rag && rag.shared()) feedHere(now);
-        else startDrag(now);
+        else carryOff(now);
         return true;
     }
 
@@ -424,7 +419,7 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         setVictim(corpse);
         carryDir = dir;
         eaten = 0;
-        startDrag(now);
+        carryOff(now);
     }
 
     /** ENT:Skewer(npc, now): no body could be made - it eats it on the spot. */
@@ -631,7 +626,16 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         Effects.at((ServerLevel) level(), rag.position(), pick(GRAB_SOUNDS, random), 75, M.randInt(random, 70, 85), 1);
         setVictim(rag);
         eaten = 0;
-        startDrag(now);
+        carryOff(now);
+    }
+
+    /**
+     * A fresh catch: off somewhere quiet to eat it, as in the original - or, with "drag_prey" off, eaten right
+     * where it was caught.
+     */
+    void carryOff(double now) {
+        if (Settings.on("drag_prey")) startDrag(now);
+        else feedHere(now);
     }
 
     /** ENT:FeedHere(now) */
@@ -649,10 +653,6 @@ public abstract class CrawlerAttack extends CrawlerBrain {
 
     /** ENT:StartDrag(now) */
     void startDrag(double now) {
-        if (piloted() != null) {
-            feedHere(now);
-            return;
-        }
         Entity v = getVictim();
         Victims.setVictimOf(v, (EvilCrawler) this);
         if (v instanceof Corpse c) c.holder = (EvilCrawler) this;
@@ -665,11 +665,12 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         bitePart = null;
     }
 
+    /** How far the nearest player who counts is: like everything else it does, it pays no mind to creative or spectating ones. */
     double nearestPlayer(Vec3 spot) {
         double nearest = Double.POSITIVE_INFINITY;
         if (ignoresPlayers()) return nearest;
         for (Player ply : level().players()) {
-            if (ply.isAlive() && !ply.isSpectator()) nearest = Math.min(nearest, ply.position().distanceTo(spot) / M.U);
+            if (ply.isAlive() && !ply.isSpectator() && !godMode(ply)) nearest = Math.min(nearest, ply.position().distanceTo(spot) / M.U);
         }
         return nearest;
     }
@@ -704,11 +705,14 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         return best;
     }
 
-    /** ENT:Disturbed(): someone's come too close while it eats. */
+    /**
+     * ENT:Disturbed(): someone's come too close while it eats. Creative players don't count, the same as it
+     * ignores them everywhere else (the original only left out spectators, so a watcher kept it from eating).
+     */
     boolean disturbed() {
         if (ignoresPlayers()) return false;
         for (Player ply : level().players()) {
-            if (ply.isAlive() && !ply.isSpectator() && !Victims.isVictim(ply) && center(ply).distanceTo(pos) / M.U < DISTURB_RANGE) return true;
+            if (ply.isAlive() && !ply.isSpectator() && !godMode(ply) && !Victims.isVictim(ply) && center(ply).distanceTo(pos) / M.U < DISTURB_RANGE) return true;
         }
         return false;
     }
@@ -893,7 +897,6 @@ public abstract class CrawlerAttack extends CrawlerBrain {
             }
         }
         swallowed(corpse, part, now);
-        if (corpse.playerId != null) keepInside(level().getPlayerByUUID(corpse.playerId));
     }
 
     /** ENT:Murmur(now): those it has taken in cry out from inside it. */
@@ -907,153 +910,6 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         Corpse.Voice v = voices.get(i);
         SoundEvent s = getPrey() != null ? v.help : v.die;
         if (s != null) level().playSound(null, pos.x, pos.y, pos.z, s, net.minecraft.sounds.SoundSource.HOSTILE, 0.35f, voicePitch.get(i) * 0.92f * v.base);
-    }
-
-    // ---- pilot mode: the first player it takes in whole drives it ----
-
-    /** ENT:Piloted() */
-    @Override
-    Player piloted() {
-        Entity p = getPilot();
-        if (p instanceof Player ply && Marks.peek(ply) != null && Marks.peek(ply).inside == this && ply.isAlive()) return ply;
-        return null;
-    }
-
-    /** ENT:KeepInside(ply) */
-    void keepInside(Player ply) {
-        if (ply == null || !Settings.on("pilot") || !Settings.on("integrate")) return;
-        Marks.Mark m = Marks.of(ply);
-        if (m.inside != null && !m.inside.isRemoved()) return;
-        m.inside = (EvilCrawler) this;
-    }
-
-    /** ENT:Board(ply) */
-    void board(Player ply) {
-        if (ply == null || Marks.peek(ply) == null || Marks.peek(ply).inside != this) return;
-        if (piloted() != null) {
-            letGoOf(ply);
-            return;
-        }
-        setPilot(ply);
-    }
-
-    /** ENT:LetGoOf(ply) */
-    void letGoOf(Player ply) {
-        Marks.Mark m = Marks.peek(ply);
-        if (m == null || m.inside != this) return;
-        m.inside = null;
-        m.drive = null;
-        if (getPilot() == ply) setPilot(null);
-        ply.setInvisible(false);
-    }
-
-    /** ENT:LetOut(ply): the pilot held to let go - they finally die and respawn. */
-    public void letOut(Player ply) {
-        letGoOf(ply);
-        if (ply.isAlive() && !godMode(ply)) {
-            Corpse.letThrough = true;
-            try {
-                ply.hurt(EvilCrawlerMod.eaten(level(), this), Float.MAX_VALUE);
-            } finally {
-                Corpse.letThrough = false;
-            }
-        }
-    }
-
-    /** ENT:Empty() */
-    @Override
-    void empty() {
-        for (Player ply : level().players()) {
-            Marks.Mark m = Marks.peek(ply);
-            if (m != null && m.inside == this) letOut(ply);
-        }
-    }
-
-    boolean takeable(Player ply) {
-        return !ignoresPlayers() && ply.isAlive() && !godMode(ply) && !Victims.isVictim(ply) && !Victims.held(ply);
-    }
-
-    boolean catchable(Entity ent, Player pilot) {
-        if (ent == pilot || ent == this) return false;
-        if (ent instanceof Player p) return takeable(p);
-        return isEdible(ent);
-    }
-
-    /** ENT:PilotStrike(pilot, aim) */
-    @Override
-    void pilotStrike(Player pilot, Vec3 aim) {
-        double now = this.now;
-        if (now < nextPilotStrike || getAct() != ACT_NONE) return;
-        nextPilotStrike = now + PILOT_STRIKE_GAP;
-        Vec3 p = pos, up = bodyUp;
-        double reach = ATTACK_REACH * scale * M.U;
-        Entity best = null;
-        double bestDot = PILOT_AIM;
-        for (Entity ent : level().getEntities(this, new AABB(p, p).inflate(reach), e -> e instanceof LivingEntity)) {
-            if (catchable(ent, pilot)) {
-                double d = M.norm(center(ent).subtract(p)).dot(aim);
-                if (d > bestDot && clear(p, ent)) {
-                    best = ent;
-                    bestDot = d;
-                }
-            }
-        }
-        if (best != null) {
-            startStrike(best);
-            return;
-        }
-        Vec3 dir = aim.subtract(up.scale(aim.dot(up)));
-        if (dir.lengthSqr() < 0.01) dir = facing;
-        dir = M.norm(dir);
-        jabbing = trace(p, p.add(dir.scale(reach)).subtract(up.scale(bodyHeight * 0.4 * M.U))).pos;
-        lunged = false;
-        setStabAt(jabbing);
-        setPrey(null);
-        setVictim(null);
-        setAct(ACT_STRIKE);
-        setActStart(now);
-    }
-
-    /** ENT:JabHit(from, to) */
-    Entity jabHit(Vec3 from, Vec3 to) {
-        Player pilot = piloted();
-        double r = JAB_RADIUS * scale * M.U;
-        Entity best = null;
-        double bestDist = 0;
-        Vec3 mid = from.add(to).scale(0.5);
-        for (Entity ent : level().getEntities(this, new AABB(mid, mid).inflate(from.distanceTo(to) * 0.5 + r * 2), e -> true)) {
-            boolean corpse = ent instanceof Corpse && Settings.get("eat_corpses") > 0 && isCarrion(ent);
-            if (corpse || catchable(ent, pilot)) {
-                double d = M.distToSegment(from, to, corpse ? heart(ent) : center(ent));
-                if (d < r && (best == null || d < bestDist) && clear(from, ent)) {
-                    best = ent;
-                    bestDist = d;
-                }
-            }
-        }
-        return best;
-    }
-
-    /** ENT:Jabbed(now) */
-    void jabbed(double now) {
-        double t = now - getActStart();
-        if (!lunged && t >= STRIKE_WINDUP) {
-            lunged = true;
-            Effects.at((ServerLevel) level(), pos, SoundEvents.PLAYER_ATTACK_SWEEP, 62, M.randInt(random, 70, 90), 0.4);
-        }
-        if (t < IMPACT_TIME) return;
-        Entity hit = jabHit(pos, jabbing);
-        release();
-        if (hit == null) return;
-        if (hit instanceof Corpse) {
-            scavenge(hit);
-            return;
-        }
-        Victims.setVictimOf(hit, (EvilCrawler) this);
-        setVictim(hit);
-        setAct(ACT_STRIKE);
-        if (hit instanceof Player p) seize(p, now);
-        else strike(hit);
     }
 
     /** ENT:Spit(models): coughs up the bones a moment later. */
@@ -1130,10 +986,6 @@ public abstract class CrawlerAttack extends CrawlerBrain {
             goal = null;
             return;
         }
-        if (jabbing != null) {
-            goal = null;
-            return;
-        }
         if (mercy()) {
             goal = null;
             return;
@@ -1168,15 +1020,12 @@ public abstract class CrawlerAttack extends CrawlerBrain {
             goal = null;
             Corpse corpse = victim instanceof Corpse c ? c : null;
             boolean shared = corpse != null && corpse.shared();
-            if (!devoured && !shared && piloted() == null && disturbed()) {
+            if (!devoured && !shared && Settings.on("drag_prey") && disturbed()) {
                 startDrag(now);
             } else if (now > feedUntil) {
                 if (corpse != null && Victims.alive(corpse)) Victims.kill(corpse, this, now);
                 if (corpse != null && !devoured && corpse.partless()) gulp(corpse);
-                if (devoured && !shared && corpse != null) {
-                    if (corpse.playerId != null) board(level().getPlayerByUUID(corpse.playerId));
-                    corpse.discard();
-                }
+                if (devoured && !shared && corpse != null) corpse.discard();
                 sate(now);
                 release();
             }
@@ -1188,10 +1037,6 @@ public abstract class CrawlerAttack extends CrawlerBrain {
         int act = getAct();
         if (act == ACT_OUT && now >= outUntil) wake(now);
         if (act == ACT_NONE || act == ACT_STUN || !awake()) return;
-        if (jabbing != null) {
-            jabbed(now);
-            return;
-        }
         Entity victim = getVictim();
         if (victim == null || victim.isRemoved()) {
             release();

@@ -89,6 +89,8 @@ public final class EvilCrawlerMod {
     public static final DeferredItem<Item> SPAWN_ITEM = ITEMS.register("evil_crawler", () -> new CrawlerItems.Spawner(new Item.Properties()));
     public static final DeferredItem<Item> LOOSE_ITEM = ITEMS.register("evil_crawler_loose", () -> new CrawlerItems.Loose(new Item.Properties()));
     public static final DeferredItem<Item> EGG_ITEM = ITEMS.register("evil_crawler_egg", () -> new CrawlerItems.Egg(new Item.Properties()));
+    /** Creative-only (no recipe), like the netherite spider's Spider Tamer: right-click a crawler to tame it; tamed + empty hand = ride. */
+    public static final DeferredItem<Item> TAMER_ITEM = ITEMS.register("crawler_tamer", () -> new CrawlerItems.Tamer(new Item.Properties()));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("evil_entities", () -> CreativeModeTab.builder()
         .title(Component.translatable("itemGroup.evilcrawler"))
@@ -97,6 +99,7 @@ public final class EvilCrawlerMod {
             out.accept(SPAWN_ITEM.get());
             out.accept(LOOSE_ITEM.get());
             out.accept(EGG_ITEM.get());
+            out.accept(TAMER_ITEM.get());
         }).build());
 
     public static final ResourceKey<DamageType> EATEN = ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(ID, "eaten"));
@@ -110,6 +113,7 @@ public final class EvilCrawlerMod {
         TABS.register(modBus);
         modBus.addListener(EvilCrawlerMod::onAttributes);
         modBus.addListener(EvilCrawlerMod::onSpawnPlacements);
+        modBus.addListener(EvilCrawlerMod::onTabContents);
         modBus.addListener(Net::register);
         NeoForge.EVENT_BUS.register(EvilCrawlerMod.class);
         if (FMLEnvironment.dist.isClient()) {
@@ -123,6 +127,11 @@ public final class EvilCrawlerMod {
 
     static void onAttributes(EntityAttributeCreationEvent e) {
         e.put(CRAWLER.get(), EvilCrawler.createAttributes().build());
+    }
+
+    /** The Crawler Tamer also sits in Tools & Utilities, where the netherite spider's Spider Tamer is. */
+    static void onTabContents(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent e) {
+        if (e.getTabKey() == net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES) e.accept(TAMER_ITEM.get());
     }
 
     /** It spawns on the ground in the dark like any hostile mob (the biome modifier puts it in every biome). */
@@ -226,7 +235,6 @@ public final class EvilCrawlerMod {
             if (m.lastPos != null) m.velocity = mp.subtract(m.lastPos).scale(20);
             m.lastPos = mp;
             footstep(p, at, m);
-            keepGhost(p, m);
         }
     }
 
@@ -266,30 +274,6 @@ public final class EvilCrawlerMod {
         Hearing.make(sl, at, p.isSprinting() ? Hearing.SPRINT : Hearing.STEP, p, base);
     }
 
-    /** A pilot (or a player kept inside it) rides along hidden in the crawler. */
-    static void keepGhost(ServerPlayer p, Marks.Mark m) {
-        EvilCrawler c = m.inside;
-        if (c == null) return;
-        if (c.isRemoved() || !c.isAlive()) {
-            m.inside = null;
-            p.setInvisible(false);
-            if (p.isAlive() && !p.isCreative()) {
-                Corpse.letThrough = true;
-                try {
-                    p.hurt(eaten(p.level(), c), Float.MAX_VALUE);
-                } finally {
-                    Corpse.letThrough = false;
-                }
-            }
-            return;
-        }
-        Vec3 at = c.bodyPos();
-        p.connection.teleport(at.x, at.y - 0.5, at.z, 0, 0, java.util.EnumSet.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));
-        p.setDeltaMovement(Vec3.ZERO);
-        p.fallDistance = 0;
-        p.setInvisible(true);
-    }
-
     // ---- what the scent, hearing and victims hooks listen to ----
 
     @SubscribeEvent
@@ -300,7 +284,7 @@ public final class EvilCrawlerMod {
             Scent.of(sl).npcs.add(mob);
             if (mob instanceof PathfinderMob pm && (mob instanceof Enemy || mob instanceof AbstractGolem)) {
                 pm.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(pm, EvilCrawler.class, 10, true, false,
-                    t -> Settings.on("npcs_fight") && t instanceof EvilCrawler c && c.awake() && c.getAct() != EvilCrawler.ACT_DEAD));
+                    t -> Settings.on("npcs_fight") && t instanceof EvilCrawler c && c.awake() && c.getAct() != EvilCrawler.ACT_DEAD && !c.isTamed()));
             }
         }
         if (ent instanceof Projectile pr && pr.getOwner() instanceof LivingEntity shooter && !(shooter instanceof EvilCrawler)) {
@@ -364,14 +348,19 @@ public final class EvilCrawlerMod {
         if (ent instanceof Player || Presence.creature(ent)) Scent.hurt(ent, base);
     }
 
-    /** Whoever is inside a body (or a pilot) takes no blows of their own: those land on the body. */
+    /** Whoever is inside a body takes no blows of their own: those land on the body. */
     @SubscribeEvent
     static void onIncoming(LivingIncomingDamageEvent e) {
         LivingEntity ent = e.getEntity();
         if (Corpse.letThrough) return;
+        // riding a crawler up a wall or under a ledge: the rider isn't crushed against what it squeezes past
+        if (ent.getVehicle() instanceof EvilCrawler && (e.getSource().is(DamageTypes.IN_WALL) || e.getSource().is(DamageTypes.CRAMMING))) {
+            e.setCanceled(true);
+            return;
+        }
         Marks.Mark m = Marks.peek(ent);
         if (m == null) return;
-        if ((m.body != null && !m.body.isRemoved()) || (m.inside != null && !m.inside.isRemoved())) {
+        if (m.body != null && !m.body.isRemoved()) {
             e.setCanceled(true);
             return;
         }
@@ -390,7 +379,6 @@ public final class EvilCrawlerMod {
         if (m != null) {
             m.body = null;
             m.holder = null;
-            m.inside = null;
             m.victimOf = null;
             m.free = 0;
         }
@@ -420,7 +408,6 @@ public final class EvilCrawlerMod {
 
     static boolean busy(Player p) {
         Marks.Mark m = Marks.peek(p);
-        return m != null && ((m.holder != null && !m.holder.isRemoved()) || (m.body != null && !m.body.isRemoved())
-            || (m.inside != null && !m.inside.isRemoved()));
+        return m != null && ((m.holder != null && !m.holder.isRemoved()) || (m.body != null && !m.body.isRemoved()));
     }
 }
