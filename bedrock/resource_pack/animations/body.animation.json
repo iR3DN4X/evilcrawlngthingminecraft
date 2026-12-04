@@ -1,0 +1,195 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.evilcrawler.body.pose": {
+      "loop": true,
+      "bones": {
+        "ec_root": {
+          "position": [
+            0,
+            2.4,
+            0
+          ],
+          "rotation": [
+            0,
+            "180 - q.body_y_rotation",
+            0
+          ]
+        },
+        "ec_aimy": {
+          "rotation": [
+            0,
+            "-(v.yaw ?? 0)",
+            0
+          ]
+        },
+        "ec_aimp": {
+          "rotation": [
+            "-(v.pitch ?? 0)",
+            0,
+            0
+          ]
+        },
+        "ec_thrash": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 31) * 14.3 * (v.th ?? 0)",
+            "180 + math.sin((v.tt ?? 0) * 23) * 17.2 * (v.th ?? 0)",
+            "math.sin((v.tt ?? 0) * 27) * 14.3 * (v.th ?? 0)"
+          ],
+          "scale": [
+            "(v.k ?? 1)",
+            "(v.k ?? 1)",
+            "(v.k ?? 1)"
+          ]
+        },
+        "ec_lie": {
+          "rotation": [
+            -90,
+            0,
+            0
+          ]
+        },
+        "head": {
+          "rotation": [
+            0,
+            "math.sin((v.tt ?? 0) * 9) * 25 * (v.th ?? 0)",
+            0
+          ]
+        },
+        "leg0": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 18) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "leg1": {
+          "rotation": [
+            "-math.sin((v.tt ?? 0) * 18) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "leg2": {
+          "rotation": [
+            "-math.sin((v.tt ?? 0) * 18) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "leg3": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 18) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "leg4": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 18) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "leg5": {
+          "rotation": [
+            "-math.sin((v.tt ?? 0) * 18) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "rightLeg": {
+          "rotation": [
+            "-math.sin((v.tt ?? 0) * 14) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "leftLeg": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 14) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "RightLeg": {
+          "rotation": [
+            "-math.sin((v.tt ?? 0) * 14) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "LeftLeg": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 14) * 40 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "rightArm": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 16) * 50 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "leftArm": {
+          "rotation": [
+            "-math.sin((v.tt ?? 0) * 16) * 50 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "RightArm": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 16) * 50 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "LeftArm": {
+          "rotation": [
+            "-math.sin((v.tt ?? 0) * 16) * 50 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "arms": {
+          "rotation": [
+            "math.sin((v.tt ?? 0) * 12) * 25 * (v.th ?? 0)",
+            0,
+            0
+          ]
+        },
+        "wing0": {
+          "rotation": [
+            0,
+            0,
+            "math.sin((v.tt ?? 0) * 20) * 35 * (v.th ?? 0)"
+          ]
+        },
+        "wing1": {
+          "rotation": [
+            0,
+            0,
+            "-math.sin((v.tt ?? 0) * 20) * 35 * (v.th ?? 0)"
+          ]
+        },
+        "rightWing": {
+          "rotation": [
+            0,
+            0,
+            "math.sin((v.tt ?? 0) * 20) * 35 * (v.th ?? 0)"
+          ]
+        },
+        "leftWing": {
+          "rotation": [
+            0,
+            0,
+            "-math.sin((v.tt ?? 0) * 20) * 35 * (v.th ?? 0)"
+          ]
+        }
+      }
+    }
+  }
+}

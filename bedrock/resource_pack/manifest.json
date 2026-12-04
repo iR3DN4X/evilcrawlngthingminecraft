@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Evil Crawling Thing v1.0.3 (Resource Pack)",
+    "description": "Evil Crawling Thing by iR3DN4X: the crawler's flesh legs, its eggs, the bodies it eats, and the items.",
+    "uuid": "3712c953-570c-4330-baa7-b9434c512c60",
+    "version": [1, 0, 3],
+    "min_engine_version": [1, 26, 40]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "e2e8b547-8cae-4693-81e7-61d8d5bbd1fb",
+      "version": [1, 0, 3]
+    }
+  ],
+  "capabilities": ["pbr"],
+  "metadata": {
+    "authors": ["iR3DN4X", "Xander P. (xandwrp) - the original Garry's Mod addon and its flesh texture"],
+    "license": "Custom source-available license (LICENSE.md)",
+    "url": "https://github.com/iR3DN4X/evilcrawlngthingminecraft"
+  }
+}

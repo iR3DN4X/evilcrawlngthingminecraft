@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "evilcrawler:evil_crawler_egg",
+      "menu_category": {
+        "category": "nature",
+        "group": "minecraft:itemGroup.name.mobEgg"
+      }
+    },
+    "components": {
+      "minecraft:icon": "evilcrawler_evil_crawler_egg",
+      "minecraft:display_name": {
+        "value": "item.evilcrawler:evil_crawler_egg.name"
+      },
+      "minecraft:max_stack_size": 64
+    }
+  }
+}

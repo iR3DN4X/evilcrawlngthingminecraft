@@ -1,0 +1,499 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.evilcrawler.limb_part0": {
+      "arrays": {
+        "textures": {
+          "Array.skins": [
+            "Texture.s0",
+            "Texture.s1",
+            "Texture.s2",
+            "Texture.s3",
+            "Texture.s4",
+            "Texture.s5",
+            "Texture.s6",
+            "Texture.s7",
+            "Texture.s8",
+            "Texture.s9",
+            "Texture.s10",
+            "Texture.s11",
+            "Texture.s12",
+            "Texture.s13",
+            "Texture.s14",
+            "Texture.s15",
+            "Texture.s16",
+            "Texture.s17",
+            "Texture.s18",
+            "Texture.s19",
+            "Texture.s20",
+            "Texture.s21",
+            "Texture.s22",
+            "Texture.s23",
+            "Texture.s24",
+            "Texture.s25",
+            "Texture.s26",
+            "Texture.s27",
+            "Texture.s28",
+            "Texture.s29",
+            "Texture.s30",
+            "Texture.s31",
+            "Texture.s32",
+            "Texture.s33",
+            "Texture.s34",
+            "Texture.s35",
+            "Texture.s36",
+            "Texture.s37",
+            "Texture.s38",
+            "Texture.s39",
+            "Texture.s40",
+            "Texture.s41",
+            "Texture.s42",
+            "Texture.s43",
+            "Texture.s44",
+            "Texture.s45",
+            "Texture.s46",
+            "Texture.s47",
+            "Texture.s48",
+            "Texture.s49",
+            "Texture.s50",
+            "Texture.s51",
+            "Texture.s52",
+            "Texture.s53"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.skins[v.skin]"
+      ],
+      "part_visibility": [
+        {
+          "k0_0": true
+        },
+        {
+          "k0_1": true
+        },
+        {
+          "k0_2": true
+        },
+        {
+          "k0_3": true
+        },
+        {
+          "k1_0": true
+        },
+        {
+          "k1_1": true
+        },
+        {
+          "k1_2": true
+        },
+        {
+          "k1_3": true
+        },
+        {
+          "k2_0": true
+        },
+        {
+          "k2_1": true
+        },
+        {
+          "k2_2": true
+        },
+        {
+          "k2_3": true
+        },
+        {
+          "k3_0": true
+        },
+        {
+          "k3_1": true
+        },
+        {
+          "k3_2": true
+        },
+        {
+          "k3_3": true
+        },
+        {
+          "k4_0": true
+        },
+        {
+          "k4_1": true
+        },
+        {
+          "k4_2": true
+        },
+        {
+          "k4_3": true
+        },
+        {
+          "k5_0": true
+        },
+        {
+          "k5_1": true
+        },
+        {
+          "k5_2": true
+        },
+        {
+          "k5_3": true
+        },
+        {
+          "k6_0": true
+        },
+        {
+          "k6_1": true
+        },
+        {
+          "k6_2": true
+        },
+        {
+          "k6_3": true
+        },
+        {
+          "k7_0": true
+        },
+        {
+          "k7_1": true
+        },
+        {
+          "k7_2": true
+        },
+        {
+          "k7_3": true
+        },
+        {
+          "k8_0": true
+        },
+        {
+          "k8_1": true
+        },
+        {
+          "k8_2": true
+        },
+        {
+          "k8_3": true
+        },
+        {
+          "k9_0": false
+        },
+        {
+          "k9_1": false
+        },
+        {
+          "k9_2": false
+        },
+        {
+          "k9_3": false
+        },
+        {
+          "k10_0": false
+        },
+        {
+          "k10_1": false
+        },
+        {
+          "k10_2": false
+        },
+        {
+          "k10_3": false
+        },
+        {
+          "k11_0": false
+        },
+        {
+          "k11_1": false
+        },
+        {
+          "k11_2": false
+        },
+        {
+          "k11_3": false
+        },
+        {
+          "k12_0": false
+        },
+        {
+          "k12_1": false
+        },
+        {
+          "k12_2": false
+        },
+        {
+          "k12_3": false
+        },
+        {
+          "k13_0": false
+        },
+        {
+          "k13_1": false
+        },
+        {
+          "k13_2": false
+        },
+        {
+          "k13_3": false
+        }
+      ],
+      "overlay_color": {
+        "r": "v.o1r",
+        "g": "v.o1g",
+        "b": "v.o1b",
+        "a": "v.o1a"
+      }
+    },
+    "controller.render.evilcrawler.limb_part1": {
+      "arrays": {
+        "textures": {
+          "Array.skins": [
+            "Texture.s0",
+            "Texture.s1",
+            "Texture.s2",
+            "Texture.s3",
+            "Texture.s4",
+            "Texture.s5",
+            "Texture.s6",
+            "Texture.s7",
+            "Texture.s8",
+            "Texture.s9",
+            "Texture.s10",
+            "Texture.s11",
+            "Texture.s12",
+            "Texture.s13",
+            "Texture.s14",
+            "Texture.s15",
+            "Texture.s16",
+            "Texture.s17",
+            "Texture.s18",
+            "Texture.s19",
+            "Texture.s20",
+            "Texture.s21",
+            "Texture.s22",
+            "Texture.s23",
+            "Texture.s24",
+            "Texture.s25",
+            "Texture.s26",
+            "Texture.s27",
+            "Texture.s28",
+            "Texture.s29",
+            "Texture.s30",
+            "Texture.s31",
+            "Texture.s32",
+            "Texture.s33",
+            "Texture.s34",
+            "Texture.s35",
+            "Texture.s36",
+            "Texture.s37",
+            "Texture.s38",
+            "Texture.s39",
+            "Texture.s40",
+            "Texture.s41",
+            "Texture.s42",
+            "Texture.s43",
+            "Texture.s44",
+            "Texture.s45",
+            "Texture.s46",
+            "Texture.s47",
+            "Texture.s48",
+            "Texture.s49",
+            "Texture.s50",
+            "Texture.s51",
+            "Texture.s52",
+            "Texture.s53"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.skins[v.skin]"
+      ],
+      "part_visibility": [
+        {
+          "k0_0": false
+        },
+        {
+          "k0_1": false
+        },
+        {
+          "k0_2": false
+        },
+        {
+          "k0_3": false
+        },
+        {
+          "k1_0": false
+        },
+        {
+          "k1_1": false
+        },
+        {
+          "k1_2": false
+        },
+        {
+          "k1_3": false
+        },
+        {
+          "k2_0": false
+        },
+        {
+          "k2_1": false
+        },
+        {
+          "k2_2": false
+        },
+        {
+          "k2_3": false
+        },
+        {
+          "k3_0": false
+        },
+        {
+          "k3_1": false
+        },
+        {
+          "k3_2": false
+        },
+        {
+          "k3_3": false
+        },
+        {
+          "k4_0": false
+        },
+        {
+          "k4_1": false
+        },
+        {
+          "k4_2": false
+        },
+        {
+          "k4_3": false
+        },
+        {
+          "k5_0": false
+        },
+        {
+          "k5_1": false
+        },
+        {
+          "k5_2": false
+        },
+        {
+          "k5_3": false
+        },
+        {
+          "k6_0": false
+        },
+        {
+          "k6_1": false
+        },
+        {
+          "k6_2": false
+        },
+        {
+          "k6_3": false
+        },
+        {
+          "k7_0": false
+        },
+        {
+          "k7_1": false
+        },
+        {
+          "k7_2": false
+        },
+        {
+          "k7_3": false
+        },
+        {
+          "k8_0": false
+        },
+        {
+          "k8_1": false
+        },
+        {
+          "k8_2": false
+        },
+        {
+          "k8_3": false
+        },
+        {
+          "k9_0": true
+        },
+        {
+          "k9_1": true
+        },
+        {
+          "k9_2": true
+        },
+        {
+          "k9_3": true
+        },
+        {
+          "k10_0": true
+        },
+        {
+          "k10_1": true
+        },
+        {
+          "k10_2": true
+        },
+        {
+          "k10_3": true
+        },
+        {
+          "k11_0": true
+        },
+        {
+          "k11_1": true
+        },
+        {
+          "k11_2": true
+        },
+        {
+          "k11_3": true
+        },
+        {
+          "k12_0": true
+        },
+        {
+          "k12_1": true
+        },
+        {
+          "k12_2": true
+        },
+        {
+          "k12_3": true
+        },
+        {
+          "k13_0": true
+        },
+        {
+          "k13_1": true
+        },
+        {
+          "k13_2": true
+        },
+        {
+          "k13_3": true
+        }
+      ],
+      "overlay_color": {
+        "r": "v.o2r",
+        "g": "v.o2g",
+        "b": "v.o2b",
+        "a": "v.o2a"
+      }
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "evilcrawler:body",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "evilcrawler:kind": {
+          "type": "int",
+          "range": [
+            0,
+            255
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "evilcrawler:geo": {
+          "type": "int",
+          "range": [
+            0,
+            15
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "evilcrawler:ax": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 1.0,
+          "client_sync": true
+        },
+        "evilcrawler:ay": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "evilcrawler:az": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "evilcrawler:th": {
+          "type": "float",
+          "range": [
+            0.0,
+            1.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "evilcrawler:sc": {
+          "type": "float",
+          "range": [
+            0.0,
+            1.0
+          ],
+          "default": 1.0,
+          "client_sync": true
+        },
+        "evilcrawler:h": {
+          "type": "float",
+          "range": [
+            0.0,
+            4.0
+          ],
+          "default": 1.0,
+          "client_sync": true
+        },
+        "evilcrawler:tint": {
+          "type": "int",
+          "range": [
+            0,
+            16777215
+          ],
+          "default": 16777215,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:collision_box": {
+        "width": 0.5,
+        "height": 0.35
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:knockback_resistance": {
+        "value": 1.0
+      },
+      "minecraft:health": {
+        "value": 1000,
+        "max": 1000
+      },
+      "minecraft:type_family": {
+        "family": [
+          "evilcrawler_body",
+          "inanimate"
+        ]
+      },
+      "minecraft:persistent": {}
+    }
+  }
+}

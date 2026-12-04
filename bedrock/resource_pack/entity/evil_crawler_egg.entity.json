@@ -1,0 +1,42 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "evilcrawler:evil_crawler_egg",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/evilcrawler/egg"
+      },
+      "geometry": {
+        "default": "geometry.evilcrawler.egg"
+      },
+      "animations": {
+        "pose": "animation.evilcrawler.egg.pose"
+      },
+      "scripts": {
+        "initialize": [
+          "v.lx = 0;",
+          "v.ly = 0;",
+          "v.lz = 0;",
+          "v.lh = 0;",
+          "v.hatch = 0;",
+          "v.throb = 1;"
+        ],
+        "pre_animation": [
+          "v.lx = q.property('evilcrawler:lx'); v.ly = q.property('evilcrawler:ly'); v.lz = q.property('evilcrawler:lz');",
+          "v.lh = math.sqrt(v.lx * v.lx + v.lz * v.lz);",
+          "v.hatch = q.property('evilcrawler:hatch');",
+          "v.throb = (v.hatch < 10) ? 1 + 0.04 * math.sin(q.life_time * 20 * (0.4 + (10 - v.hatch) * 0.08) * 57.2958) : 1;"
+        ],
+        "animate": [
+          "pose"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.evilcrawler.egg"
+      ]
+    }
+  }
+}

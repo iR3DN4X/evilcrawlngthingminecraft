@@ -1,0 +1,15 @@
+entity.evilcrawler:evil_crawler.name=Evil Crawler
+entity.evilcrawler:body.name=Body
+entity.evilcrawler:evil_crawler_egg.name=Evil Crawler Egg
+entity.evilcrawler:limb.name=Evil Crawler
+entity.evilcrawler:grip.name=Evil Crawler
+item.evilcrawler:evil_crawler.name=Evil Crawler
+item.evilcrawler:evil_crawler_loose.name=Evil Crawler (somewhere)
+item.evilcrawler:evil_crawler_egg.name=Evil Crawler Egg
+item.evilcrawler:crawler_tamer.name=Crawler Tamer
+action.interact.ride.horse=Ride
+pack.name=Evil Crawling Thing
+pack.description=Evil Crawling Thing by iR3DN4X
+action.interact.tame=Tame
+action.interact.dye=Dye
+action.interact.pickup=Pick up

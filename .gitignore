@@ -11,6 +11,13 @@ run-server/
 runs/
 logs/
 
+# Bedrock: Python caches and packaged builds (bedrock/devtools/package.sh)
+__pycache__/
+*.pyc
+BEDROCK_ADDON_STAGED/
+*.mcaddon
+*.mcpack
+
 # IDEs
 .idea/
 *.iml

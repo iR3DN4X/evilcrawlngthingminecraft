@@ -1,0 +1,48 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.evilcrawler.egg.pose": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            6.4,
+            0
+          ],
+          "rotation": [
+            0,
+            "180 - q.body_y_rotation",
+            0
+          ]
+        },
+        "ey": {
+          "rotation": [
+            0,
+            "-math.atan2((v.lx ?? 0), (v.lz ?? 1))",
+            0
+          ]
+        },
+        "ep": {
+          "rotation": [
+            "-math.atan2(-(v.ly ?? 0), (v.lh ?? 1))",
+            0,
+            0
+          ]
+        },
+        "er": {
+          "rotation": [
+            0,
+            0,
+            "q.property('evilcrawler:roll')"
+          ],
+          "scale": [
+            "(v.throb ?? 1)",
+            "(v.throb ?? 1)",
+            "(v.throb ?? 1)"
+          ]
+        }
+      }
+    }
+  }
+}

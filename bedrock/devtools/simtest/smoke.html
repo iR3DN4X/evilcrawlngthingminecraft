@@ -1,0 +1,198 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Crawler smoke test</title>
+<script type="importmap">{ "imports": { "@minecraft/server": "/test/mcstub.js" } }</script>
+<style>body { font: 13px/1.4 monospace; background: #111; color: #ddd; padding: 12px } .ok { color: #7d7 } .bad { color: #f66 } pre { white-space: pre-wrap }</style>
+<body>
+<h3>Evil Crawling Thing - Bedrock smoke test</h3>
+<pre id="out">running...</pre>
+<script type="module">
+import * as mc from "@minecraft/server";
+import { compile, channel } from "/test/molang.js";
+
+const out = [];
+const say = (s, cls) => out.push(cls ? `<span class="${cls}">${s}</span>` : s);
+const checks = [];
+const check = (name, ok, info = "") => { checks.push({ name, ok }); say(`${ok ? "PASS" : "FAIL"}  ${name}${info ? "  - " + info : ""}`, ok ? "ok" : "bad"); };
+window.__errors = [];
+window.addEventListener("error", (e) => window.__errors.push(String(e.message)));
+
+try {
+  await import("/main.js");
+  const { CRAWLERS, CORPSES, EGGS } = await import("/registry.js");
+  const { EvilCrawler } = await import("/crawler/crawler.js");
+  const { Vec3 } = await import("/lib/vec.js");
+  const S = await import("/settings.js");
+  const T = mc.test;
+  T.loaded();
+  const steve = T.player("Steve", { x: 0.5, y: 64, z: 0.5 });
+  T.tick();
+
+  // ---- 1: a crawler on its own, with pigs about ----
+  const pigs = [];
+  for (let i = 0; i < 3; i++) pigs.push(T.mob("minecraft:pig", { x: 14 + i * 2, y: 64, z: 10 }));
+  const c = EvilCrawler.spawn(T.dim(), new Vec3(20, 65.5, 0), new Vec3(0, 1, 0), 90, {});
+  check("crawler spawned", !!c && CRAWLERS.size === 1, `legs ${c && c.morph ? c.morph.legs.length : "?"}, body height ${c ? c.bodyHeight().toFixed(1) : "?"} units`);
+  steve.mode = mc.GameMode.Creative;   // creative: ignored, like vanilla mobs ignore creative players
+  const states = new Set(), acts = new Set();
+  let maxLimbs = 0;
+  for (let t = 0; t < 2400; t++) {
+    T.tick();
+    states.add(c.state);
+    acts.add(c.getAct());
+    maxLimbs = Math.max(maxLimbs, T.dim().getEntities({ type: "evilcrawler:limb" }).length);
+  }
+  check("crawler ran 2 minutes", !c.isRemoved(), `states ${[...states].join(",")}; acts ${[...acts].join(",")}`);
+  check("legs drawn (one tube entity per leg)", maxLimbs >= c.morph.legs.length, `max ${maxLimbs} limb entities`);
+  const alivePigs = pigs.filter((p) => p.isValid).length;
+  check("it went for the pigs", alivePigs < 3 || CORPSES.size > 0 || [...acts].some((a) => a >= 1), `pigs left ${alivePigs}, bodies ${CORPSES.size}, stomach ${c.stomach.victims.length}`);
+  say(`  crawler at ${c.bodyPos()} up ${c.bodyUp} size ${c.size().toFixed(2)} hungry ${c.isHungry()} gorged ${c.getGorged()}`);
+
+  // ---- 2: the Molang of a leg tube reproduces the points the server sent ----
+  const limbEnt = T.dim().getEntities({ type: "evilcrawler:limb" })[0];
+  const ce = await (await fetch("/rp/entity/limb.entity.json")).json();
+  const an = await (await fetch("/rp/animations/limb.animation.json")).json();
+  const d = ce["minecraft:client_entity"].description;
+  const ctx = { v: {}, props: limbEnt.props, deltaTime: 1 / 60, bodyYaw: 0, position: limbEnt.location, cameraDistance: 6, errors: new Map() };
+  const init = d.scripts.initialize.map(compile), pre = d.scripts.pre_animation.map(compile);
+  for (const s of init) s(ctx);
+  for (let f = 0; f < 6; f++) for (const s of pre) s(ctx);
+  const bones = an.animations["animation.evilcrawler.limb.pose"].bones;
+  for (const [, b] of Object.entries(bones)) for (const k of ["position", "rotation", "scale"]) if (b[k]) channel(b[k], ctx);
+  check("Molang runs with no errors", ctx.errors.size === 0, [...ctx.errors.keys()].slice(0, 3).join(" | "));
+  // decode the server's own frame for that entity and compare
+  let worst = 0, minLen = Infinity, maxT = 0;
+  const tubesOf = [...CRAWLERS.values()].map((x) => x.limbs && x.limbs.renderer).filter(Boolean);
+  for (const ts of tubesOf) {
+    for (const [key, e] of ts.live) {
+      if (e !== limbEnt) continue;
+      const fr = ts.frame.get(key);
+      const a = ts.anchor;
+      for (let i = 0; i < 15; i++) {
+        const p = fr.q[i];
+        const dx = ctx.v["v.gx" + i] - (p.x - limbEnt.location.x), dy = ctx.v["v.gy" + i] - (p.y - limbEnt.location.y), dz = ctx.v["v.gz" + i] - (p.z - limbEnt.location.z);
+        worst = Math.max(worst, Math.hypot(dx, dy, dz));
+      }
+      for (let s = 0; s < 14; s++) {
+        minLen = Math.min(minLen, ctx.v["v.sl" + s]);
+        maxT = Math.max(maxT, ctx.v["v.st" + s]);
+      }
+    }
+  }
+  // (a tube that moved less than its dead-band, R * 0.002, isn't re-sent: it may lag a hair behind)
+  check("decoded joints match the server's (< 5 cm)", worst < 0.05, `worst ${(worst * 100).toFixed(2)} cm, R ${ctx.v["v.rr"].toFixed(2)} blocks`);
+  check("segments have length and thickness", minLen > 0 && maxT > 0, `min length ${minLen.toFixed(3)}, max thickness ${maxT.toFixed(3)}`);
+  // the look: a default crawler's legs are in the default skins (0-2), with no tint unless it's hot or bloody
+  const skins = T.dim().getEntities({ type: "evilcrawler:limb" }).map((e) => e.props["evilcrawler:c0"] ?? 0);
+  const blackOne = c.getVariant() === 1, lo = blackOne ? 3 : 0;
+  check(`its flesh uses the ${blackOne ? "black variant's" : "default"} skins`, skins.length > 0 && skins.every((k) => k >= lo && k <= lo + 2), `skins ${[...new Set(skins)].join(",")}`);
+  say(`  leg look: skin ${limbEnt.props["evilcrawler:c0"] ?? 0}, tints ${limbEnt.props["evilcrawler:c1"] ?? 0} / ${limbEnt.props["evilcrawler:c2"] ?? 0}`);
+
+  // ---- 3: a survival player close by: grabbed, struggles, goes under ----
+  steve.mode = mc.GameMode.Survival;
+  // whatever it was busy with (a meal, a nest), it's done: a fresh, hungry crawler
+  if (c.getAct() !== 0) c.release();
+  for (const r of [...CORPSES.values()]) r.discard();
+  for (const p of pigs) if (p.isValid) p.remove();
+  c.setState("roam");
+  c.satedUntil = 0;
+  c.fedAt = -1e9;
+  T.tick();
+  steve.teleport({ x: c.bodyPos().x + 1.5, y: 64, z: c.bodyPos().z });
+  let grabbed = false, inBody = false, prompt = "", camera = 0;
+  const hp0 = steve.hp;
+  for (let t = 0; t < 1200; t++) {
+    T.tick();
+    if (c.getAct() === 4) grabbed = true;
+    if (CORPSES.size && [...CORPSES.values()].some((r) => r.playerInside && r.playerInside() === steve)) inBody = true;
+    if (steve.actionbar && /JUMP/.test(steve.actionbar)) prompt = steve.actionbar;
+    camera = Math.max(camera, steve.cameraSet);
+    if (!grabbed && t % 20 === 0) steve.teleport({ x: c.bodyPos().x + 1.5, y: 64, z: c.bodyPos().z });
+  }
+  check("it grabbed the survival player", grabbed);
+  check("the mash prompt showed", !!prompt, prompt.replace(/§./g, "").slice(0, 60));
+  check("overpowered: the player went into a body", inBody, `deaths ${steve.deaths || 0}, hp ${steve.hp.toFixed(1)}/${hp0}`);
+  check("the camera watched from outside while it ate", camera > 0);
+
+  // ---- 4: struggling free ----
+  steve.hp = steve.maxHp;
+  for (const r of CORPSES.values()) r.discard();
+  T.tick();
+  const c2 = EvilCrawler.spawn(T.dim(), new Vec3(-20, 65.5, 0), new Vec3(0, 1, 0), 0, {});
+  steve.teleport({ x: -18.5, y: 64, z: 0 });
+  let freed = false;
+  for (let t = 0; t < 800 && !freed; t++) {
+    T.tick();
+    if (c2.getAct() === 4 && t % 2 === 0) T.press(steve);
+    if (c2.getAct() === 5) freed = true;
+    if (c2.getAct() === 0 && t % 20 === 0) steve.teleport({ x: c2.bodyPos().x + 1.5, y: 64, z: c2.bodyPos().z });
+  }
+  check("mashing jump fights free (crawler stunned)", freed, `act ${c2.getAct()} state ${c2.state}`);
+
+  // ---- 5: taming and riding ----
+  const c3 = EvilCrawler.spawn(T.dim(), new Vec3(40, 65.5, 40), new Vec3(0, 1, 0), 0, {});
+  steve.mode = mc.GameMode.Creative;
+  steve.teleport({ x: 41, y: 64, z: 41 });
+  for (let t = 0; t < 5; t++) T.tick();
+  T.interact(steve, c3.entity, new mc.ItemStack("evilcrawler:crawler_tamer"));
+  for (let t = 0; t < 3; t++) T.tick();
+  check("the Crawler Tamer tames it", c3.isTamed());
+  T.interact(steve, c3.entity, undefined);
+  for (let t = 0; t < 3; t++) T.tick();
+  check("an empty hand climbs on", c3.rider() === steve);
+  const from = c3.bodyPos();
+  steve.setRotation({ x: 0, y: 0 });
+  steve.move = { x: 0, y: 1 };
+  for (let t = 0; t < 40; t++) T.tick();
+  const went = c3.bodyPos().distanceTo(from);
+  check("W rides it forward", went > 3, `${went.toFixed(1)} blocks in 2 s, toward ${c3.bodyPos().subtract(from)}`);
+  steve.move = { x: 0, y: 0 };
+
+  // ---- 6: commands ----
+  const r1 = T.command("evilcrawler:crawler", steve, "list");
+  check("/crawler list", r1 && r1.status === 0 && r1.message.split("\n").length === S.DEFS.length, `${S.DEFS.length} settings`);
+  const r2 = T.command("evilcrawler:crawlerset", steve, "size", 2);
+  T.tick();
+  check("/crawlerset size 2", S.get("size") === 2, r2 && r2.message.replace(/§./g, ""));
+  T.command("evilcrawler:crawler", steve, "highlight", "on");
+  for (let t = 0; t < 25; t++) T.tick();
+  check("/crawler highlight on", S.on("highlight") && c3.entity.nameTag.includes("Evil Crawler"), `messages: ${steve.messages.slice(-1)[0] ? steve.messages.slice(-1)[0].split("\n")[0].replace(/§./g, "") : ""}`);
+  const r3 = T.command("evilcrawler:crawler", steve, "info");
+  check("/crawler info", r3 && r3.status === 0, r3 && r3.message.replace(/§./g, "").slice(0, 100));
+  T.command("evilcrawler:crawlerset", steve, "size", 1);
+  T.command("evilcrawler:crawler", steve, "highlight", "off");
+  T.tick();
+
+  // ---- 7: an egg hatches ----
+  S.set("egg_time", 1);
+  const { CrawlerEgg } = await import("/egg.js");
+  const before = CRAWLERS.size;
+  const egg = CrawlerEgg.create(T.dim(), new Vec3(60, 64.45, 60), new Vec3(0, 1, 0), null, null);
+  for (let t = 0; t < 60; t++) T.tick();
+  check("an egg hatches into a crawler", !egg.entity.isValid && CRAWLERS.size === before + 1, `crawlers ${before} -> ${CRAWLERS.size}`);
+  S.set("egg_time", 60);
+
+  // ---- 8: killing one: curls, rots, vanishes, drops xp to the killer ----
+  steve.mode = mc.GameMode.Survival;
+  const c4 = [...CRAWLERS.values()].find((x) => !x.isTamed() && x !== c3);
+  S.set("rage_time", 0);
+  S.set("flee", 0);
+  for (let i = 0; i < 30 && !c4.isRemoved() && c4.getAct() !== 8; i++) {
+    T.hit(steve, c4.entity, 10);
+    for (let t = 0; t < 11; t++) T.tick();
+  }
+  for (let t = 0; t < 80; t++) T.tick();
+  check("killed: it dies and vanishes", c4.getAct() === 8 && !CRAWLERS.has(c4.id), `act ${c4.getAct()} hp ${c4.hp}`);
+
+  check("no stand-in errors", mc.errors.length === 0, mc.errors.slice(0, 6).join(" | "));
+  check("no script exceptions", window.__errors.length === 0, window.__errors.slice(0, 3).join(" | "));
+  say(`counts: ${JSON.stringify(mc.counts)}`);
+} catch (e) {
+  say(`EXCEPTION ${e}\n${e && e.stack}`, "bad");
+  checks.push({ name: "exception", ok: false });
+}
+const failed = checks.filter((c) => !c.ok).length;
+say(`\n${checks.length - failed}/${checks.length} passed`, failed ? "bad" : "ok");
+document.getElementById("out").innerHTML = out.join("\n");
+window.__result = { passed: checks.length - failed, total: checks.length, failed: checks.filter((c) => !c.ok).map((c) => c.name) };
+</script>

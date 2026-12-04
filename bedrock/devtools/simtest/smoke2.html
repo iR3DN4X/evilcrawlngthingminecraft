@@ -1,0 +1,271 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Crawler smoke test 2</title>
+<script type="importmap">{ "imports": { "@minecraft/server": "/test/mcstub.js" } }</script>
+<style>body { font: 13px/1.4 monospace; background: #111; color: #ddd; padding: 12px } .ok { color: #7d7 } .bad { color: #f66 } pre { white-space: pre-wrap }</style>
+<body>
+<h3>Evil Crawling Thing - Bedrock smoke test 2: spawning, saving, wild eggs, the belly, rage, the bodies' and eggs' Molang</h3>
+<pre id="out">running...</pre>
+<script type="module">
+import * as mc from "@minecraft/server";
+import { compile, channel } from "/test/molang.js";
+
+const out = [];
+const say = (s, cls) => out.push(cls ? `<span class="${cls}">${s}</span>` : s);
+const checks = [];
+const check = (name, ok, info = "") => { checks.push({ name, ok }); say(`${ok ? "PASS" : "FAIL"}  ${name}${info ? "  - " + info : ""}`, ok ? "ok" : "bad"); };
+window.__errors = [];
+window.addEventListener("error", (e) => window.__errors.push(String(e.message)));
+
+async function molang(entityFile, animFile, animName, props, extra = {}) {
+  const ce = await (await fetch(entityFile)).json();
+  const an = await (await fetch(animFile)).json();
+  const d = ce["minecraft:client_entity"].description;
+  const ctx = { v: {}, props, deltaTime: 1 / 60, bodyYaw: 0, position: { x: 0, y: 0, z: 0 }, errors: new Map(), lifeTime: 3.7, ...extra };
+  for (const s of d.scripts.initialize.map(compile)) s(ctx);
+  const pre = (d.scripts.pre_animation || []).map(compile);
+  for (let f = 0; f < 4; f++) for (const s of pre) s(ctx);
+  const bones = an.animations[animName].bones;
+  const res = {};
+  for (const [n, b] of Object.entries(bones)) for (const k of ["position", "rotation", "scale"]) if (b[k]) res[n + "." + k] = channel(b[k], ctx);
+  return { ctx, res };
+}
+
+try {
+  await import("/main.js");
+  const { CRAWLERS, CORPSES, EGGS } = await import("/registry.js");
+  const { EvilCrawler } = await import("/crawler/crawler.js");
+  const { Corpse } = await import("/corpse.js");
+  const { CrawlerEgg } = await import("/egg.js");
+  const { tryLay } = await import("/wild_eggs.js");
+  const { Vec3 } = await import("/lib/vec.js");
+  const S = await import("/settings.js");
+  const T = mc.test;
+  T.loaded();
+  const steve = T.player("Steve", { x: 0.5, y: 64, z: 0.5 });
+  steve.mode = mc.GameMode.Creative;
+  T.tick();
+
+  // ---- natural spawning: the spawn rules put one down, the settings gate it ----
+  const nat = T.mob("evilcrawler:evil_crawler", { x: 30, y: 64, z: 30 });
+  T.tick(); T.tick();
+  const nc = CRAWLERS.get(nat.id);
+  check("a natural spawn is adopted as a natural crawler", !!nc && nc.natural && nat.groups.has("evilcrawler:natural"), `groups ${[...nat.groups].join(",")}`);
+  S.set("natural_spawns", 0);
+  const nat2 = T.mob("evilcrawler:evil_crawler", { x: 40, y: 64, z: 30 });
+  T.tick(); T.tick();
+  check("natural_spawns 0 stops them", !nat2.isValid);
+  S.set("natural_spawns", 1);
+
+  // ---- saving and loading ----
+  for (let t = 0; t < 60; t++) T.tick();
+  nc.save();
+  const raw = nat.getDynamicProperty("evilcrawler:crawler");
+  CRAWLERS.delete(nat.id);
+  const back = EvilCrawler.adopt(nat);
+  check("a crawler comes back from its saved data", back.getSeed() === nc.getSeed() && back.natural && back.bodyPos().distanceTo(nc.bodyPos()) < 1e-6, `seed ${back.getSeed()}`);
+  nc.limbs && nc.limbs.renderer && nc.limbs.renderer.removeAll();
+
+  // ---- a wild egg in a dark cave ----
+  // a ring tunnel 3 high and 3 wide, 30 blocks round a dark pocket the player stands in
+  T.fill(-52, 40, -52, -48, 43, -48, "minecraft:air");
+  for (let a = 0; a < 360; a += 1) {
+    const x = Math.round(-50 + Math.cos(a * Math.PI / 180) * 30), z = Math.round(-50 + Math.sin(a * Math.PI / 180) * 30);
+    T.fill(x - 1, 40, z - 1, x + 1, 42, z + 1, "minecraft:air");
+  }
+  steve.teleport({ x: -50, y: 41, z: -50 });
+  steve.mode = mc.GameMode.Survival;
+  let egg = null;
+  for (let i = 0; i < 20 && !egg; i++) egg = tryLay(T.dim(), steve);
+  check("a wild egg turns up out of sight in the dark", !!egg && egg.wild, egg ? `at ${egg.position()}` : "none found");
+  steve.mode = mc.GameMode.Creative;
+  steve.teleport({ x: 0.5, y: 64, z: 0.5 });
+
+  // ---- the belly and integration mode ----
+  S.set("abdomen", 1);
+  S.set("integrate", 1);
+  S.set("grow", 1);
+  const c = EvilCrawler.spawn(T.dim(), new Vec3(10, 65.5, 10), new Vec3(0, 1, 0), 0, {});
+  const pig = T.mob("minecraft:pig", { x: 12, y: 64, z: 10 });
+  let fed = false, maxTubes = 0;
+  for (let t = 0; t < 2000; t++) {
+    T.tick();
+    if (c.getAct() === 3) fed = true;
+    maxTubes = Math.max(maxTubes, c.limbs && c.limbs.renderer ? c.limbs.renderer.live.size : 0);
+  }
+  check("the belly is drawn (legs + 11 strands + 7 mouth tips)", maxTubes >= c.morph.legs.length + 18, `${maxTubes} tubes for ${c.morph.legs.length} legs`);
+  check("integration: it takes a body in", fed && c.getTaken() > 0, `taken ${c.getTaken()} size ${c.size().toFixed(2)}`);
+  S.set("abdomen", 0);
+  S.set("integrate", 0);
+  S.set("grow", 0);
+
+  // ---- rage: hit hard and often, it burns whoever it can reach ----
+  steve.mode = mc.GameMode.Survival;
+  const r = EvilCrawler.spawn(T.dim(), new Vec3(-30, 65.5, 30), new Vec3(0, 1, 0), 0, {});
+  for (let t = 0; t < 10; t++) T.tick();
+  steve.teleport({ x: -28.5, y: 64, z: 30 });
+  let raged = false, seared = false;
+  for (let i = 0; i < 8; i++) {
+    T.hit(steve, r.entity, 1);
+    for (let t = 0; t < 11; t++) T.tick();
+    if (r.state === "rage") raged = true;
+  }
+  for (let t = 0; t < 200 && !seared; t++) {
+    T.tick();
+    if (r.state === "rage") raged = true;
+    if (r.getAct() === 6) seared = true;
+    steve.teleport({ x: r.bodyPos().x + 1.2, y: 64, z: r.bodyPos().z });
+  }
+  check("enough hits send it into a rage", raged, `state ${r.state}`);
+  check("raging, it sears whoever it reaches", seared, `act ${r.getAct()} heat ${r.heat.toFixed(2)}`);
+
+  // ---- the colours (Bedrock bakes them into skins + overlay tints): heat, black variant, a dye, an odd colour ----
+  const legsOf = (cr) => {
+    const ids = cr.limbs && cr.limbs.renderer ? cr.limbs.renderer.ownedIds(new Set()) : new Set();
+    return T.dim().getEntities({ type: "evilcrawler:limb" }).filter((e) => ids.has(e.id));
+  };
+  const prop = (e, k) => e.props["evilcrawler:" + k] ?? 0;
+  const hotLegs = legsOf(r);
+  check("the rage's heat tints the legs", r.heat < 0.2 || (hotLegs.length > 0 && hotLegs.every((e) => prop(e, "c1") % 32 > 0)),
+    `heat ${r.heat.toFixed(2)}, tints ${[...new Set(hotLegs.map((e) => prop(e, "c1")))].slice(0, 4).join(",")}`);
+  const blk = EvilCrawler.spawn(T.dim(), new Vec3(-10, 65.5, 40), new Vec3(0, 1, 0), 0, { variant: 1 });
+  for (let t = 0; t < 10; t++) T.tick();
+  const bs = legsOf(blk).map((e) => prop(e, "c0"));
+  check("the black variant is drawn in the black skins", bs.length > 0 && bs.every((k) => k >= 3 && k <= 5), `skins ${[...new Set(bs)].join(",")}`);
+  blk.setColorOverride(0xb02e26);   // the red dye
+  for (let t = 0; t < 3; t++) T.tick();
+  const rl = legsOf(blk);
+  check("a red dye paints it in the red skins, untinted", rl.length > 0 && rl.every((e) => prop(e, "c0") >= 48 && prop(e, "c0") <= 50 && prop(e, "c1") === 0),
+    `skins ${[...new Set(rl.map((e) => prop(e, "c0")))].join(",")}`);
+  blk.setColorOverride(0x20c0a0);   // a colour no skin has
+  for (let t = 0; t < 3; t++) T.tick();
+  const ol = legsOf(blk);
+  check("an odd colour gets the nearest skin plus a tint", ol.length > 0 && ol.every((e) => prop(e, "c1") % 32 > 0),
+    `skins ${[...new Set(ol.map((e) => prop(e, "c0")))].join(",")} tints ${[...new Set(ol.map((e) => prop(e, "c1")))].slice(0, 3).join(",")}`);
+  blk.discard ? blk.discard() : null;
+
+  // ---- lava: it catches fire, takes the burns, and is drawn burning (burn.js) ----
+  steve.mode = mc.GameMode.Creative;
+  T.fill(80, 61, 80, 92, 63, 92, "minecraft:lava");
+  steve.teleport({ x: 86, y: 64, z: 76 });
+  const lv = EvilCrawler.spawn(T.dim(), new Vec3(86, 64.6, 86), new Vec3(0, 1, 0), 0, {});
+  const hpL = lv.hp, flames0 = mc.particleIds.get("evilcrawler:burn") || 0;
+  let lit = false;
+  for (let t = 0; t < 40; t++) {
+    T.tick();
+    if ((lv.fireTicks || 0) > 0) lit = true;
+  }
+  const flamesN = (mc.particleIds.get("evilcrawler:burn") || 0) - flames0;
+  check("lava sets it alight, hurts it and draws its flames", lit && lv.hp < hpL && flamesN >= 40, `fire ${lv.fireTicks} ticks, hp ${hpL} -> ${lv.hp.toFixed(1)}, ${flamesN} flames`);
+  lv.discard();
+  const Burn = await import("/burn.js");
+  const { resetBlockWorlds } = await import("/lib/blocks.js");
+  T.fill(80, 61, 80, 92, 63, 92, "minecraft:water");
+  resetBlockWorlds();
+  let hurtBy = 0;
+  const fake = { bodyPos: () => new Vec3(86, 64, 86), bodyHeight: () => 63.5, dimension: T.dim(), entity: { getComponent: () => undefined },
+    hurt: (a) => { hurtBy += a; return true; }, getAct: () => 0, tickCount: 0, fireTicks: 200 };
+  for (let t = 0; t < 4; t++) { fake.tickCount++; Burn.tick(fake); }
+  check("water puts it out", fake.fireTicks === 0 && hurtBy === 0, `fire ${fake.fireTicks}, hurt ${hurtBy}`);
+  T.fill(80, 61, 80, 92, 63, 92, "minecraft:stone");
+  resetBlockWorlds();
+  fake.fireTicks = 61;
+  fake.inWater = undefined;   // (a new box: looked at again at once)
+  for (let t = 0; t < 61; t++) { fake.tickCount++; Burn.tick(fake); }
+  check("alight on dry land: 1 a second until it burns out", fake.fireTicks === 0 && hurtBy === 3, `fire ${fake.fireTicks}, hurt ${hurtBy}`);
+  steve.mode = mc.GameMode.Survival;
+
+  // ---- the bodies' and the egg's own Molang ----
+  const corpse = Corpse.of(T.mob("minecraft:zombie", { x: 50, y: 64, z: 50 }), false);
+  corpse.sync(true);
+  const b = await molang("/rp/entity/body.entity.json", "/rp/animations/body.animation.json", "animation.evilcrawler.body.pose", corpse.entity.props);
+  check("the body's Molang runs with no errors", b.ctx.errors.size === 0, [...b.ctx.errors.keys()].slice(0, 2).join(" | "));
+  const bad = Object.entries(b.res).filter(([, v]) => !v.every(Number.isFinite));
+  check("the body's pose is finite", bad.length === 0, bad.slice(0, 2).map(([k]) => k).join(","));
+  const e2 = CrawlerEgg.create(T.dim(), new Vec3(70, 64.45, 70), new Vec3(1, 0, 0), null, null);
+  e2.sync(true);
+  const eg = await molang("/rp/entity/evil_crawler_egg.entity.json", "/rp/animations/evil_crawler_egg.animation.json", "animation.evilcrawler.egg.pose", { ...e2.entity.props, "evilcrawler:hatch": 3 });
+  check("the egg's Molang runs with no errors", eg.ctx.errors.size === 0 && Object.values(eg.res).every((v) => v.every(Number.isFinite)), [...eg.ctx.errors.keys()].slice(0, 2).join(" | "));
+  check("a wall egg is glued", e2.glued(), `normal ${e2.laidNormal()}`);
+
+  // ---- render controllers: every Molang expression in them compiles (the leg's with its own script run) ----
+  const limbDesc = (await (await fetch("/rp/entity/limb.entity.json")).json())["minecraft:client_entity"].description;
+  const limbCtx = (props) => {
+    const ctx = { v: {}, props, deltaTime: 1 / 60, bodyYaw: 0, position: { x: 0, y: 0, z: 0 }, cameraDistance: 5, errors: new Map() };
+    for (const st of limbDesc.scripts.initialize.map(compile)) st(ctx);
+    for (const st of limbDesc.scripts.pre_animation.map(compile)) st(ctx);
+    return ctx;
+  };
+  const LIMB_PROPS = { "evilcrawler:c0": 53, "evilcrawler:c1": 1048575, "evilcrawler:c2": 33, "evilcrawler:c3": 7, "evilcrawler:p22": 100 };
+  let rcBad = [];
+  for (const f of ["limb", "body", "evil_crawler_egg", "invisible"]) {
+    const rc = await (await fetch(`/rp/render_controllers/${f}.render_controllers.json`)).json();
+    for (const [name, def] of Object.entries(rc.render_controllers)) {
+      const exprs = [];
+      if (def.color) exprs.push(...Object.values(def.color));
+      if (def.overlay_color) exprs.push(...Object.values(def.overlay_color));
+      for (const m of def.materials || []) for (const v of Object.values(m)) if (/\[/.test(v)) exprs.push(String(v).replace(/^Array\.\w+\[(.*)\]$/, "$1"));
+      for (const pv of def.part_visibility || []) for (const v of Object.values(pv)) if (typeof v === "string") exprs.push(v);
+      if (typeof def.geometry === "string" && /\[/.test(def.geometry)) exprs.push(def.geometry.replace(/^Array\.\w+\[(.*)\]$/, "$1"));
+      for (const t of def.textures || []) if (/\[/.test(t)) exprs.push(t.replace(/^Array\.\w+\[(.*)\]$/, "$1"));
+      for (const x of exprs) {
+        try {
+          const ctx = f === "limb" ? limbCtx(LIMB_PROPS)
+            : { v: {}, props: { "evilcrawler:tint": 16777215, "evilcrawler:kind": 3, "evilcrawler:geo": 1 }, errors: new Map() };
+          const v = compile(String(x))(ctx);
+          if (!Number.isFinite(v) || ctx.errors.size) rcBad.push(`${name}: ${x} ${[...ctx.errors.keys()].join(" ")}`);
+        } catch (err) { rcBad.push(`${name}: ${err}`); }
+      }
+    }
+  }
+  check("render controller expressions compile", rcBad.length === 0, rcBad.slice(0, 2).join(" | "));
+  // every kind of body has its own vanilla model, a texture and a material (round 3: a texture only fits its own model)
+  const bce = (await (await fetch("/rp/entity/body.entity.json")).json())["minecraft:client_entity"].description;
+  const brc = Object.values((await (await fetch("/rp/render_controllers/body.render_controllers.json")).json()).render_controllers)[0];
+  const geoIds = new Set((await (await fetch("/rp/models/entity/corpse.geo.json")).json())["minecraft:geometry"].map((g) => g.description.identifier));
+  for (const k of Object.keys(await (await fetch("/rp/models/entity/corpse_legacy.geo.json")).json())) if (k.startsWith("geometry.")) geoIds.add(k);
+  const { KINDS } = await import("/data/kinds.js");
+  const kindBad = [];
+  const nk = Object.keys(KINDS).length;
+  for (const [ident, [i, h]] of Object.entries(KINDS)) {
+    if (!geoIds.has(bce.geometry["k" + i])) kindBad.push(`${ident}: no model`);
+    if (!bce.textures["k" + i]) kindBad.push(`${ident}: no texture`);
+    const m = (brc.arrays.materials["Array.mats"][i] || "").replace(/^Material\./, "");
+    if (!bce.materials[m]) kindBad.push(`${ident}: no material`);
+    if (!(h > 0)) kindBad.push(`${ident}: no height`);
+  }
+  const arraysOk = brc.arrays.textures["Array.skins"].length === nk && brc.arrays.geometries["Array.geos"].length === nk && brc.arrays.materials["Array.mats"].length === nk;
+  check("every body kind has its own model, texture and material", kindBad.length === 0 && arraysOk, `${nk} kinds ${kindBad.slice(0, 3).join(", ")}`);
+  // every texture a leg's render controllers can pick is declared, and its file is there
+  const lce = (await (await fetch("/rp/entity/limb.entity.json")).json())["minecraft:client_entity"].description;
+  const lrc = (await (await fetch("/rp/render_controllers/limb.render_controllers.json")).json()).render_controllers;
+  const missing = [], files = new Set();
+  let picked = 0;
+  for (const def of Object.values(lrc)) {
+    const arr = def.arrays.textures["Array.skins"];
+    for (let k = 0; k < 54; k++) {
+      const ctx = limbCtx({ "evilcrawler:c0": k, "evilcrawler:c3": k + 1, "evilcrawler:p22": 100 });
+      const ix = compile(def.textures[0].replace(/^Array\.\w+\[(.*)\]$/, "$1"))(ctx);
+      if (ix !== k) missing.push(`skin ${k} drawn as ${ix}`);
+      const t = arr[ix];
+      const path = t && lce.textures[t.replace(/^Texture\./, "")];
+      if (!path) { missing.push(`skin ${k}`); continue; }
+      picked++;
+      files.add(path);
+    }
+  }
+  for (const path of files) if (!(await fetch(`/rp/${path}.png`)).ok) missing.push(path);
+  check("all 54 skins are declared and present, for both halves", missing.length === 0 && picked === 108, missing.slice(0, 3).join(", "));
+
+  check("no stand-in errors", mc.errors.length === 0, mc.errors.slice(0, 6).join(" | "));
+  check("no script exceptions", window.__errors.length === 0, window.__errors.slice(0, 3).join(" | "));
+  say(`counts: ${JSON.stringify(mc.counts)}`);
+} catch (e) {
+  say(`EXCEPTION ${e}\n${e && e.stack}`, "bad");
+  checks.push({ name: "exception", ok: false });
+}
+const failed = checks.filter((c) => !c.ok).length;
+say(`\n${checks.length - failed}/${checks.length} passed`, failed ? "bad" : "ok");
+document.getElementById("out").innerHTML = out.join("\n");
+window.__result = { passed: checks.length - failed, total: checks.length, failed: checks.filter((c) => !c.ok).map((c) => c.name) };
+</script>

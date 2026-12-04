@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Crawler perf</title>
+<script type="importmap">{ "imports": { "@minecraft/server": "/test/mcstub.js" } }</script>
+<style>body { font: 13px/1.4 monospace; background: #111; color: #ddd; padding: 12px } pre { white-space: pre-wrap }</style>
+<body>
+<h3>Evil Crawling Thing - Bedrock cost per tick (browser V8: the game's QuickJS is many times slower)</h3>
+<pre id="out">running...</pre>
+<script type="module">
+// /test/perf.html?n=3&size=1&ticks=300&near=1   n crawlers of a size near a survival player, ticks measured
+import * as mc from "@minecraft/server";
+const q = new URLSearchParams(location.search);
+const N = +(q.get("n") || 1), SIZE = +(q.get("size") || 1), TICKS = +(q.get("ticks") || 300), NEAR = +(q.get("near") ?? 1);
+const out = [];
+try {
+  await import("/main.js");
+  const { CRAWLERS } = await import("/registry.js");
+  const { EvilCrawler } = await import("/crawler/crawler.js");
+  const { Vec3 } = await import("/lib/vec.js");
+  const { blocksOf } = await import("/lib/blocks.js");
+  const S = await import("/settings.js");
+  const T = mc.test;
+  T.loaded();
+  // rough ground: pillars and holes so the legs have something to grope
+  for (let i = 0; i < 400; i++) {
+    const x = Math.floor(Math.random() * 120 - 60), z = Math.floor(Math.random() * 120 - 60);
+    T.fill(x, 64, z, x, 64 + Math.floor(Math.random() * 4), z, "minecraft:stone");
+  }
+  const steve = T.player("Steve", { x: 0.5, y: 70, z: 0.5 });
+  steve.mode = mc.GameMode.Creative;
+  T.tick();
+  S.set("size", SIZE);
+  S.set("max_crawlers", 0);
+  const cs = [];
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2;
+    cs.push(EvilCrawler.spawn(T.dim(), new Vec3(Math.cos(a) * 12 * NEAR + (NEAR ? 0 : 400), 66, Math.sin(a) * 12 * NEAR), new Vec3(0, 1, 0), 0, {}));
+  }
+  for (let t = 0; t < 60; t++) T.tick();
+  const { Prof } = await import("/lib/prof.js");
+  Prof.on = true;
+  const w = blocksOf(T.dim());
+  const r0 = w.reads, rr0 = w.regionReads || 0, wr0 = mc.counts.writes, sp0 = mc.counts.spawns, pa0 = mc.counts.particles;
+  const per = [];
+  const t0 = performance.now();
+  for (let t = 0; t < TICKS; t++) {
+    const a = performance.now();
+    T.tick();
+    per.push(performance.now() - a);
+  }
+  const ms = performance.now() - t0;
+  per.sort((a, b) => a - b);
+  const limbs = T.dim().getEntities({ type: "evilcrawler:limb" }).length;
+  out.push(`${N} crawler(s), size ${SIZE}, ${NEAR ? "near" : "far from"} the player: ${limbs} limb entities`);
+  out.push(`  ${(ms / TICKS).toFixed(2)} ms/tick mean, median ${per[per.length >> 1].toFixed(2)}, p95 ${per[Math.floor(per.length * 0.95)].toFixed(2)}, max ${per[per.length - 1].toFixed(2)}`);
+  out.push(`  block reads/tick ${((w.reads - r0) / TICKS).toFixed(1)} + region checks/tick ${((w.regionReads - rr0) / TICKS).toFixed(1)}, cached ${w.size}`);
+  out.push(`  property writes/tick ${((mc.counts.writes - wr0) / TICKS).toFixed(1)}, entity spawns/tick ${((mc.counts.spawns - sp0) / TICKS).toFixed(2)}, particles/tick ${((mc.counts.particles - pa0) / TICKS).toFixed(2)}`);
+  out.push(`  where (ms/tick): ${Object.entries(Prof.t).map(([k, v]) => `${k} ${(v / TICKS).toFixed(3)}`).join(", ")}`);
+  out.push(`  sizes ${cs.map((c) => c.size().toFixed(2)).join(",")}  states ${cs.map((c) => c.state).join(",")}`);
+  out.push(`  stand-in errors ${mc.errors.length} ${mc.errors.slice(0, 3).join(" | ")}`);
+  window.__perf = { msPerTick: ms / TICKS, reads: (w.reads - r0) / TICKS, regions: ((w.regionReads || 0) - rr0) / TICKS, writes: (mc.counts.writes - wr0) / TICKS, spawns: (mc.counts.spawns - sp0) / TICKS };
+} catch (e) {
+  out.push(`EXCEPTION ${e}\n${e && e.stack}`);
+  window.__perf = { error: String(e) };
+}
+document.getElementById("out").textContent = out.join("\n");
+</script>

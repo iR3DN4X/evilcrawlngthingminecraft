@@ -1,0 +1,254 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.evilcrawler.body": {
+      "arrays": {
+        "textures": {
+          "Array.skins": [
+            "Texture.k0",
+            "Texture.k1",
+            "Texture.k2",
+            "Texture.k3",
+            "Texture.k4",
+            "Texture.k5",
+            "Texture.k6",
+            "Texture.k7",
+            "Texture.k8",
+            "Texture.k9",
+            "Texture.k10",
+            "Texture.k11",
+            "Texture.k12",
+            "Texture.k13",
+            "Texture.k14",
+            "Texture.k15",
+            "Texture.k16",
+            "Texture.k17",
+            "Texture.k18",
+            "Texture.k19",
+            "Texture.k20",
+            "Texture.k21",
+            "Texture.k22",
+            "Texture.k23",
+            "Texture.k24",
+            "Texture.k25",
+            "Texture.k26",
+            "Texture.k27",
+            "Texture.k28",
+            "Texture.k29",
+            "Texture.k30",
+            "Texture.k31",
+            "Texture.k32",
+            "Texture.k33",
+            "Texture.k34",
+            "Texture.k35",
+            "Texture.k36",
+            "Texture.k37",
+            "Texture.k38",
+            "Texture.k39",
+            "Texture.k40",
+            "Texture.k41",
+            "Texture.k42",
+            "Texture.k43",
+            "Texture.k44",
+            "Texture.k45",
+            "Texture.k46",
+            "Texture.k47",
+            "Texture.k48",
+            "Texture.k49",
+            "Texture.k50",
+            "Texture.k51",
+            "Texture.k52",
+            "Texture.k53",
+            "Texture.k54"
+          ]
+        },
+        "geometries": {
+          "Array.geos": [
+            "Geometry.k0",
+            "Geometry.k1",
+            "Geometry.k2",
+            "Geometry.k3",
+            "Geometry.k4",
+            "Geometry.k5",
+            "Geometry.k6",
+            "Geometry.k7",
+            "Geometry.k8",
+            "Geometry.k9",
+            "Geometry.k10",
+            "Geometry.k11",
+            "Geometry.k12",
+            "Geometry.k13",
+            "Geometry.k14",
+            "Geometry.k15",
+            "Geometry.k16",
+            "Geometry.k17",
+            "Geometry.k18",
+            "Geometry.k19",
+            "Geometry.k20",
+            "Geometry.k21",
+            "Geometry.k22",
+            "Geometry.k23",
+            "Geometry.k24",
+            "Geometry.k25",
+            "Geometry.k26",
+            "Geometry.k27",
+            "Geometry.k28",
+            "Geometry.k29",
+            "Geometry.k30",
+            "Geometry.k31",
+            "Geometry.k32",
+            "Geometry.k33",
+            "Geometry.k34",
+            "Geometry.k35",
+            "Geometry.k36",
+            "Geometry.k37",
+            "Geometry.k38",
+            "Geometry.k39",
+            "Geometry.k40",
+            "Geometry.k41",
+            "Geometry.k42",
+            "Geometry.k43",
+            "Geometry.k44",
+            "Geometry.k45",
+            "Geometry.k46",
+            "Geometry.k47",
+            "Geometry.k48",
+            "Geometry.k49",
+            "Geometry.k50",
+            "Geometry.k51",
+            "Geometry.k52",
+            "Geometry.k53",
+            "Geometry.k54"
+          ]
+        },
+        "materials": {
+          "Array.mats": [
+            "Material.m0",
+            "Material.m1",
+            "Material.m2",
+            "Material.m3",
+            "Material.m4",
+            "Material.m5",
+            "Material.m6",
+            "Material.m7",
+            "Material.m8",
+            "Material.m9",
+            "Material.m10",
+            "Material.m11",
+            "Material.m12",
+            "Material.m13",
+            "Material.m14",
+            "Material.m15",
+            "Material.m9",
+            "Material.m16",
+            "Material.m0",
+            "Material.m17",
+            "Material.m9",
+            "Material.m18",
+            "Material.m0",
+            "Material.m19",
+            "Material.m20",
+            "Material.m21",
+            "Material.m22",
+            "Material.m23",
+            "Material.m0",
+            "Material.m24",
+            "Material.m25",
+            "Material.m26",
+            "Material.m27",
+            "Material.m28",
+            "Material.m29",
+            "Material.m30",
+            "Material.m31",
+            "Material.m32",
+            "Material.m33",
+            "Material.m34",
+            "Material.m0",
+            "Material.m35",
+            "Material.m36",
+            "Material.m37",
+            "Material.m38",
+            "Material.m39",
+            "Material.m40",
+            "Material.m28",
+            "Material.m41",
+            "Material.m42",
+            "Material.m43",
+            "Material.m44",
+            "Material.m43",
+            "Material.m45",
+            "Material.m46"
+          ]
+        }
+      },
+      "geometry": "Array.geos[q.property('evilcrawler:kind')]",
+      "materials": [
+        {
+          "*": "Array.mats[q.property('evilcrawler:kind')]"
+        }
+      ],
+      "textures": [
+        "Array.skins[q.property('evilcrawler:kind')]"
+      ],
+      "part_visibility": [
+        {
+          "BagL": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 16 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "BagR": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 16 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "BitL": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 16 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "BitR": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 16 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "Bridle": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 16 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "EarL": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "EarR": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "MuleEarL": "q.property('evilcrawler:kind') != 16"
+        },
+        {
+          "MuleEarR": "q.property('evilcrawler:kind') != 16"
+        },
+        {
+          "ReinsL": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 16 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "ReinsR": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 16 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "Saddle": "q.property('evilcrawler:kind') != 9 && q.property('evilcrawler:kind') != 16 && q.property('evilcrawler:kind') != 20"
+        },
+        {
+          "chest1": "q.property('evilcrawler:kind') != 18 && q.property('evilcrawler:kind') != 40"
+        },
+        {
+          "chest2": "q.property('evilcrawler:kind') != 18 && q.property('evilcrawler:kind') != 40"
+        },
+        {
+          "leftArm": "q.property('evilcrawler:kind') != 11 && q.property('evilcrawler:kind') != 44"
+        },
+        {
+          "rightArm": "q.property('evilcrawler:kind') != 11 && q.property('evilcrawler:kind') != 44"
+        },
+        {
+          "rightItem": "q.property('evilcrawler:kind') != 44"
+        }
+      ],
+      "overlay_color": {
+        "r": "math.floor(q.property('evilcrawler:tint') / 65536) / 255 * 0.55",
+        "g": "math.mod(math.floor(q.property('evilcrawler:tint') / 256), 256) / 255 * 0.55",
+        "b": "math.mod(q.property('evilcrawler:tint'), 256) / 255 * 0.55",
+        "a": "1 - math.min(math.floor(q.property('evilcrawler:tint') / 65536), math.min(math.mod(math.floor(q.property('evilcrawler:tint') / 256), 256), math.mod(q.property('evilcrawler:tint'), 256))) / 255"
+      }
+    }
+  }
+}

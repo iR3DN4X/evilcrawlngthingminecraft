@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "evilcrawler:grip",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/evilcrawler/flesh"
+      },
+      "geometry": {
+        "default": "geometry.evilcrawler.invisible"
+      },
+      "render_controllers": [
+        "controller.render.evilcrawler.invisible"
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Evil Crawling Thing v1.0.3 (Behavior Pack)",
+    "description": "Evil Crawling Thing by iR3DN4X: a port of xandwrp's Garry's Mod addon. A many-legged thing that hunts by scent and sound, drags off what it catches and eats it.",
+    "uuid": "6104beef-f5e6-471a-81a7-b7bb6e68d71e",
+    "version": [1, 0, 3],
+    "min_engine_version": [1, 26, 40]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "1f1a0634-99f5-4e2f-8ce2-914f7fd35427",
+      "version": [1, 0, 3]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "55a83e9c-a78e-4e14-a1d8-6e4e6f1b7a6b",
+      "version": [1, 0, 3],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.9.0"
+    },
+    {
+      "uuid": "3712c953-570c-4330-baa7-b9434c512c60",
+      "version": [1, 0, 3]
+    }
+  ],
+  "metadata": {
+    "authors": ["iR3DN4X", "Xander P. (xandwrp) - the original Garry's Mod addon"],
+    "license": "Custom source-available license (LICENSE.md)",
+    "url": "https://github.com/iR3DN4X/evilcrawlngthingminecraft"
+  }
+}

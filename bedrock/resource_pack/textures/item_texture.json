@@ -1,0 +1,10 @@
+{
+  "resource_pack_name": "evilcrawler",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "evilcrawler_evil_crawler": { "textures": "textures/items/evilcrawler/evil_crawler" },
+    "evilcrawler_evil_crawler_loose": { "textures": "textures/items/evilcrawler/evil_crawler_loose" },
+    "evilcrawler_evil_crawler_egg": { "textures": "textures/items/evilcrawler/evil_crawler_egg" },
+    "evilcrawler_crawler_tamer": { "textures": "textures/items/evilcrawler/crawler_tamer" }
+  }
+}

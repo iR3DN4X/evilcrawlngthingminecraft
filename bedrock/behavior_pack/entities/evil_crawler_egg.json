@@ -1,0 +1,150 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "evilcrawler:evil_crawler_egg",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "evilcrawler:nx": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "evilcrawler:ny": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 1.0,
+          "client_sync": true
+        },
+        "evilcrawler:nz": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "evilcrawler:lx": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 1.0,
+          "client_sync": true
+        },
+        "evilcrawler:ly": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "evilcrawler:lz": {
+          "type": "float",
+          "range": [
+            -1.0,
+            1.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "evilcrawler:roll": {
+          "type": "float",
+          "range": [
+            0.0,
+            360.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "evilcrawler:hatch": {
+          "type": "float",
+          "range": [
+            0.0,
+            600.0
+          ],
+          "default": 60.0,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:collision_box": {
+        "width": 0.8,
+        "height": 0.8
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:knockback_resistance": {
+        "value": 1.0
+      },
+      "minecraft:health": {
+        "value": 1000,
+        "max": 1000
+      },
+      "minecraft:nameable": {
+        "always_show": false
+      },
+      "minecraft:type_family": {
+        "family": [
+          "evilcrawler_egg",
+          "inanimate"
+        ]
+      },
+      "minecraft:persistent": {},
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "on_interact": {
+              "event": "evilcrawler:noop",
+              "target": "self"
+            },
+            "interact_text": "action.interact.pickup"
+          }
+        ]
+      }
+    },
+    "component_groups": {
+      "evilcrawler:highlight": {
+        "minecraft:nameable": {
+          "always_show": true
+        }
+      }
+    },
+    "events": {
+      "evilcrawler:highlight": {
+        "add": {
+          "component_groups": [
+            "evilcrawler:highlight"
+          ]
+        }
+      },
+      "evilcrawler:unhighlight": {
+        "remove": {
+          "component_groups": [
+            "evilcrawler:highlight"
+          ]
+        }
+      },
+      "evilcrawler:noop": {}
+    }
+  }
+}
